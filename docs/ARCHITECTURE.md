@@ -158,7 +158,7 @@ The page's **context menu** is the engine's, plus entries the browser adds throu
 ## Storage layout
 
 ```
-%LOCALAPPDATA%\Onibi Lab\Mizu\User Data\
+%LOCALAPPDATA%\Kagi Studio\Mizu\User Data\
 ├── logs\                       daily logs, 7 kept
 ├── crashes\                    local crash reports, one text file per crash (never uploaded)
 └── Default\

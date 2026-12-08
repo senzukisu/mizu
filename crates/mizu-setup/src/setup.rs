@@ -13,6 +13,7 @@ use windows_core::{HSTRING, Interface, PCWSTR};
 
 const PAYLOAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/payload.bin"));
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The key id predates the studio's new name; existing installs and their updates rely on it.
 const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\OnibiLab.Mizu";
 const CLIENT_KEY: &str = r"Software\Clients\StartMenuInternet\Mizu";
 
@@ -162,6 +163,11 @@ pub fn desktop_link() -> PathBuf {
 }
 
 pub fn user_data_dir() -> PathBuf {
+    known_folder(&FOLDERID_LocalAppData).join("Kagi Studio").join("Mizu")
+}
+
+/// Where data lived before the studio was renamed (Mizu moves it on its next start).
+fn old_user_data_dir() -> PathBuf {
     known_folder(&FOLDERID_LocalAppData).join("Onibi Lab").join("Mizu")
 }
 
@@ -265,7 +271,7 @@ fn register(dir: &Path, exe: &Path, uninstaller: &Path) -> Result<(), String> {
     reg_set(&format!(r"{CLIENT_KEY}\shell\open\command"), None, &format!("\"{exe_s}\""))?;
     let caps = format!(r"{CLIENT_KEY}\Capabilities");
     reg_set(&caps, Some("ApplicationName"), "Mizu")?;
-    reg_set(&caps, Some("ApplicationDescription"), "Mizu – a fast, privacy-focused browser by Onibi Lab")?;
+    reg_set(&caps, Some("ApplicationDescription"), "Mizu – a fast, privacy-focused browser by Kagi Studio")?;
     reg_set(&caps, Some("ApplicationIcon"), &icon)?;
     for scheme in ["http", "https"] {
         reg_set(&format!(r"{caps}\URLAssociations"), Some(scheme), "MizuURL")?;
@@ -277,7 +283,7 @@ fn register(dir: &Path, exe: &Path, uninstaller: &Path) -> Result<(), String> {
 
     reg_set(UNINSTALL_KEY, Some("DisplayName"), "Mizu")?;
     reg_set(UNINSTALL_KEY, Some("DisplayVersion"), VERSION)?;
-    reg_set(UNINSTALL_KEY, Some("Publisher"), "Onibi Lab")?;
+    reg_set(UNINSTALL_KEY, Some("Publisher"), "Kagi Studio")?;
     reg_set(UNINSTALL_KEY, Some("DisplayIcon"), &icon)?;
     reg_set(UNINSTALL_KEY, Some("InstallLocation"), &dir.to_string_lossy())?;
     reg_set(UNINSTALL_KEY, Some("URLInfoAbout"), "https://github.com/senzukisu/mizu")?;
@@ -440,10 +446,11 @@ pub fn uninstall(dir: &Path, remove_data: bool) -> Result<(), String> {
     let _ = std::fs::remove_file(desktop_link());
     unregister();
     if remove_data {
-        let data = user_data_dir();
-        let _ = std::fs::remove_dir_all(&data);
-        if let Some(vendor) = data.parent() {
-            let _ = std::fs::remove_dir(vendor); // "Onibi Lab", only if empty
+        for data in [user_data_dir(), old_user_data_dir()] {
+            let _ = std::fs::remove_dir_all(&data);
+            if let Some(vendor) = data.parent() {
+                let _ = std::fs::remove_dir(vendor); // the studio's folder, only if empty
+            }
         }
     }
     let mut cmd = String::from("ping 127.0.0.1 -n 3 > nul");

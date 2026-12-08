@@ -1,4 +1,4 @@
-//! Mizu – a new way to browse. Onibi Lab.
+//! Mizu – a new way to browse. Kagi Studio.
 //!
 //! Process entry point: logging, DPI awareness, COM, single-instance handling, then the Win32
 //! message loop. All browser logic runs on this one UI thread (WebView2 requires it); heavy

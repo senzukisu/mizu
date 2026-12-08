@@ -10,6 +10,8 @@ pub mod omnibox;
 pub mod paths;
 
 pub const APP_NAME: &str = "Mizu";
-pub const VENDOR: &str = "Onibi Lab";
+pub const VENDOR: &str = "Kagi Studio";
+/// The studio's former name: data from 0.4.2 and older lives under it until Mizu moves it.
+pub const OLD_VENDOR: &str = "Onibi Lab";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const TAGLINE: &str = "A new way to browse";

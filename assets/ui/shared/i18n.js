@@ -156,8 +156,8 @@ const i18n = (() => {
     'The web engine (Microsoft Edge WebView2) is kept up to date automatically by Windows, including security fixes. Mizu 0.1.0 itself does not yet update automatically: new versions are published on the project page.':
       'Веб-движок (Microsoft Edge WebView2) обновляется автоматически через Windows, включая исправления безопасности. Сам Mizu 0.1.0 пока не обновляется автоматически: новые версии публикуются на странице проекта.',
     'Privacy': 'Конфиденциальность',
-    'Mizu sends no analytics or telemetry to Onibi Lab. Your history, bookmarks and settings are stored only on this device. Filter lists are downloaded directly from their maintainers.':
-      'Mizu не отправляет в Onibi Lab никакой аналитики и телеметрии. История, закладки и настройки хранятся только на этом устройстве. Списки фильтров загружаются напрямую у их авторов.',
+    'Mizu sends no analytics or telemetry to Kagi Studio. Your history, bookmarks and settings are stored only on this device. Filter lists are downloaded directly from their maintainers.':
+      'Mizu не отправляет в Kagi Studio никакой аналитики и телеметрии. История, закладки и настройки хранятся только на этом устройстве. Списки фильтров загружаются напрямую у их авторов.',
     'A new way to browse.': 'Новый взгляд на браузер.',
 
     // ── Blocked page ──
@@ -1135,7 +1135,7 @@ const i18n = (() => {
     'Downloads signed updates in the background and installs them when you restart.': 'Загружает подписанные обновления в фоне и устанавливает их при перезапуске.',
     'Checking for updates…': 'Проверка обновлений…',
     'Mizu is up to date.': 'Установлена последняя версия Mizu.',
-    'Updates are signed by Onibi Lab and installed automatically.': 'Обновления подписаны Onibi Lab и устанавливаются автоматически.',
+    'Updates are signed by Kagi Studio and installed automatically.': 'Обновления подписаны Kagi Studio и устанавливаются автоматически.',
     'Portable copy: updates are announced here; install Mizu with MizuSetup for automatic updates.': 'Портативная копия: о новых версиях сообщается здесь; для автообновления установите Mizu через MizuSetup.',
     'Restart to update': 'Перезапустить и обновить',
     'Check now': 'Проверить',
@@ -1166,7 +1166,7 @@ const i18n = (() => {
     'Microsoft Edge WebView2 is updated automatically by Windows, including security fixes.': 'Microsoft Edge WebView2 обновляется автоматически через Windows, включая исправления безопасности.',
     'New versions of Mizu are published on GitHub. Built-in updates are planned for 0.2.': 'Новые версии Mizu публикуются на GitHub. Встроенное обновление запланировано на 0.2.',
     'Releases': 'Релизы',
-    'Mizu sends no analytics or telemetry to Onibi Lab. Your history, bookmarks, passwords and settings are stored only on this device. Filter lists are downloaded directly from their maintainers.': 'Mizu не отправляет в Onibi Lab никакой аналитики и телеметрии. История, закладки, пароли и настройки хранятся только на этом устройстве. Списки фильтров загружаются напрямую у их авторов.',
+    'Mizu sends no analytics or telemetry to Kagi Studio. Your history, bookmarks, passwords and settings are stored only on this device. Filter lists are downloaded directly from their maintainers.': 'Mizu не отправляет в Kagi Studio никакой аналитики и телеметрии. История, закладки, пароли и настройки хранятся только на этом устройстве. Списки фильтров загружаются напрямую у их авторов.',
     'Source code': 'Исходный код',
     'Report a problem': 'Сообщить о проблеме',
     'Changelog': 'Список изменений',

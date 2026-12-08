@@ -9,6 +9,8 @@ use windows::Win32::Security::Cryptography::{
 };
 
 /// Extra entropy so other DPAPI users of this account cannot decrypt Mizu's blobs by accident.
+/// Part of how saved passwords are sealed: changing it would make every saved password unreadable,
+/// so it keeps the studio's former name.
 const ENTROPY: &[u8] = b"Onibi Lab Mizu password store v1";
 
 fn blob(data: &[u8]) -> CRYPT_INTEGER_BLOB {

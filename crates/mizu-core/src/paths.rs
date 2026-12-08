@@ -1,7 +1,7 @@
 //! Profile directory layout.
 //!
 //! Application binaries and user data are never mixed: binaries live wherever Mizu is
-//! installed, user data lives under `%LOCALAPPDATA%\Onibi Lab\Mizu\User Data\<profile>`.
+//! installed, user data lives under `%LOCALAPPDATA%\Kagi Studio\Mizu\User Data\<profile>`.
 //!
 //! ```text
 //! User Data/
@@ -68,7 +68,7 @@ impl ProfilePaths {
     }
 }
 
-/// `%LOCALAPPDATA%\Onibi Lab\Mizu\User Data` (or an XDG-like fallback elsewhere).
+/// `%LOCALAPPDATA%\Kagi Studio\Mizu\User Data` (or an XDG-like fallback elsewhere).
 /// `MIZU_USER_DATA` overrides it, which tests and portable setups use.
 pub fn user_data_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("MIZU_USER_DATA") {
@@ -78,9 +78,27 @@ pub fn user_data_dir() -> PathBuf {
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".local").join("share")))
         .unwrap_or_else(std::env::temp_dir);
-    base.join(crate::VENDOR)
-        .join(crate::APP_NAME)
-        .join("User Data")
+    data_dir_in(&base).join("User Data")
+}
+
+/// `<base>\Kagi Studio\Mizu`. Data from before the studio was renamed (`<base>\Onibi Lab\Mizu`)
+/// is moved there the first time; while another copy of Mizu still uses it (the move fails),
+/// the old folder stays in use.
+fn data_dir_in(base: &Path) -> PathBuf {
+    let new = base.join(crate::VENDOR).join(crate::APP_NAME);
+    let old_vendor = base.join(crate::OLD_VENDOR);
+    let old = old_vendor.join(crate::APP_NAME);
+    if new.exists() || !old.exists() {
+        return new;
+    }
+    let _ = std::fs::create_dir_all(base.join(crate::VENDOR));
+    if std::fs::rename(&old, &new).is_ok() {
+        let _ = std::fs::remove_dir(&old_vendor); // only if nothing else is in it
+        new
+    } else {
+        let _ = std::fs::remove_dir(base.join(crate::VENDOR));
+        old
+    }
 }
 
 /// Logs live next to profiles, not inside one, so they survive profile resets.
@@ -113,6 +131,21 @@ fn sanitize(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn old_data_folder_moves_once() {
+        let base = std::env::temp_dir().join(format!("mizu-vendor-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let old = base.join(crate::OLD_VENDOR).join(crate::APP_NAME).join("User Data").join("Default");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("settings.toml"), "x").unwrap();
+        let dir = data_dir_in(&base);
+        assert_eq!(dir, base.join(crate::VENDOR).join(crate::APP_NAME));
+        assert_eq!(std::fs::read_to_string(dir.join("User Data").join("Default").join("settings.toml")).unwrap(), "x");
+        assert!(!base.join(crate::OLD_VENDOR).exists());
+        assert_eq!(data_dir_in(&base), dir);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     use super::*;
 
     #[test]

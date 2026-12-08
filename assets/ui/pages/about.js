@@ -40,7 +40,7 @@ function updateText(u, installed) {
     case 'failed':
       return `Could not check for updates: ${u.error}`;
     default:
-      return installed ? 'Updates are signed by Onibi Lab and installed automatically.' : 'Portable copy: updates are announced here; install Mizu with MizuSetup for automatic updates.';
+      return installed ? 'Updates are signed by Kagi Studio and installed automatically.' : 'Portable copy: updates are announced here; install Mizu with MizuSetup for automatic updates.';
   }
 }
 
@@ -152,7 +152,7 @@ bootPage(() => {
 
         h('section', { class: 'card' },
           h('h2', { text: 'Privacy' }),
-          h('p', { class: 'note', text: 'Mizu sends no analytics or telemetry to Onibi Lab. Your history, bookmarks, passwords and settings are stored only on this device. Filter lists are downloaded directly from their maintainers.' }),
+          h('p', { class: 'note', text: 'Mizu sends no analytics or telemetry to Kagi Studio. Your history, bookmarks, passwords and settings are stored only on this device. Filter lists are downloaded directly from their maintainers.' }),
           crashRow()),
 
         h('div', { class: 'about-links' },
@@ -164,7 +164,7 @@ bootPage(() => {
           link('download', 'All releases', `${REPO}/releases`)),
 
         h('p', { class: 'about-credits', text: 'Content blocking: adblock-rust and adblock-resources by Brave Software (MPL-2.0). Filter lists: uBlock Origin, EasyList, Peter Lowe and their contributors. Web engine: Microsoft Edge WebView2.' }),
-        h('p', { class: 'about-legal', text: `© ${new Date().getFullYear()} Onibi Lab · Mozilla Public License 2.0` }),
+        h('p', { class: 'about-legal', text: `© ${new Date().getFullYear()} Kagi Studio · Mozilla Public License 2.0` }),
       ),
     );
     if (location.hash === '#new') requestAnimationFrame(() => document.getElementById('new')?.scrollIntoView({ block: 'start' }));

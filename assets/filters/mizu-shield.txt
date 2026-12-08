@@ -1,7 +1,7 @@
 ! Title: Mizu Shield – essential trackers
 ! Description: Small built-in list of widely known advertising and tracking endpoints.
 !   It keeps Mizu useful before (or without) downloading full filter lists such as
-!   uBlock filters, EasyList and EasyPrivacy. Compiled by Onibi Lab.
+!   uBlock filters, EasyList and EasyPrivacy. Compiled by Kagi Studio.
 ! License: MPL-2.0
 ! Syntax: uBlock Origin / Adblock Plus
 !

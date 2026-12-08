@@ -8,7 +8,7 @@
 //!
 //! The interactive installer and uninstaller are a small WebView2 window in Mizu's style
 //! (`ui.rs`); if WebView2 cannot start, plain Windows dialogs are used instead. Browsing data
-//! lives in `%LOCALAPPDATA%\Onibi Lab\Mizu` and is only removed on uninstall if the user asks.
+//! lives in `%LOCALAPPDATA%\Kagi Studio\Mizu` and is only removed on uninstall if the user asks.
 
 #![windows_subsystem = "windows"]
 

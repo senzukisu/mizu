@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">Mizu</h1>
-<p align="center"><b>Новый взгляд на браузер.</b><br>Быстрый браузер для Windows с заботой о приватности. Написан на Rust командой <b>Onibi Lab</b>.</p>
+<p align="center"><b>Новый взгляд на браузер.</b><br>Быстрый браузер для Windows с заботой о приватности. Написан на Rust командой <b>Kagi Studio</b>.</p>
 
 <p align="center">
   <a href="https://github.com/senzukisu/mizu/releases/latest"><b>⬇ Скачать</b></a> ·
@@ -115,4 +115,4 @@ cargo run --release
 Software (MPL-2.0). Списки фильтров скачиваются у их авторов и распространяются по своим лицензиям. Mizu не связан с
 uBlock Origin, Tampermonkey, Microsoft, Google или Brave.
 
-© Onibi Lab
+© Kagi Studio

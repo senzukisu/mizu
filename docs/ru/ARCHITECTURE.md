@@ -168,7 +168,7 @@ WebResourceRequested (каждый запрос) ─► check(url, адрес с
 ## Где хранятся данные
 
 ```
-%LOCALAPPDATA%\Onibi Lab\Mizu\User Data\
+%LOCALAPPDATA%\Kagi Studio\Mizu\User Data\
 ├── logs\                       журналы по дням, хранятся 7
 ├── crashes\                    локальные отчёты о сбоях, по файлу на сбой (никуда не отправляются)
 └── Default\

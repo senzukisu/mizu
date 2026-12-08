@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">Mizu</h1>
-<p align="center"><b>A new way to browse.</b><br>A fast, privacy-focused browser for Windows, written in Rust by <b>Onibi Lab</b>.</p>
+<p align="center"><b>A new way to browse.</b><br>A fast, privacy-focused browser for Windows, written in Rust by <b>Kagi Studio</b>.</p>
 
 <p align="center">
   <a href="https://github.com/senzukisu/mizu/releases/latest"><b>⬇ Download</b></a> ·
@@ -118,4 +118,4 @@ report privately, see [SECURITY](docs/SECURITY.md#reporting-a-vulnerability).
 (MPL-2.0). Filter lists are downloaded from their maintainers and keep their own licenses. Mizu is not affiliated with
 uBlock Origin, Tampermonkey, Microsoft, Google or Brave.
 
-© Onibi Lab
+© Kagi Studio

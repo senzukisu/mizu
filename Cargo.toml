@@ -7,9 +7,9 @@ default-members = ["crates/mizu-browser"]
 version = "0.4.2"
 edition = "2024"
 rust-version = "1.85"
-authors = ["Onibi Lab"]
+authors = ["Kagi Studio"]
 license = "MPL-2.0"
-repository = "https://github.com/onibi-lab/mizu"
+repository = "https://github.com/senzukisu/mizu"
 
 [workspace.dependencies]
 mizu-core = { path = "crates/mizu-core" }

@@ -217,7 +217,7 @@ app** and **Open with…** pick otherwise. Settings → Downloads chooses the fo
 
 Mizu has **no telemetry**. On its own it only contacts: filter list servers, script update addresses, the update
 manifest on GitHub, and — only if you turn them on — your search engine's suggestions. Your data lives in
-`%LOCALAPPDATA%\Onibi Lab\Mizu\User Data`.
+`%LOCALAPPDATA%\Kagi Studio\Mizu\User Data`.
 
 ### Mizu Shield
 
@@ -469,4 +469,4 @@ Type these in the address bar:
 | The bookmarks bar shows things I didn't add | Right-click them → Delete, or hide the bar with Ctrl+Shift+B. |
 | "Open video in …" is missing | No supported player was found, or it's off: Settings → Media → Media player. |
 | "WebView2 Runtime missing" | Install the Microsoft Edge WebView2 Runtime from Microsoft, then start Mizu again. |
-| Something else | Logs are in `%LOCALAPPDATA%\Onibi Lab\Mizu\User Data\logs`. Attach the latest one to an [issue](https://github.com/senzukisu/mizu/issues). |
+| Something else | Logs are in `%LOCALAPPDATA%\Kagi Studio\Mizu\User Data\logs`. Attach the latest one to an [issue](https://github.com/senzukisu/mizu/issues). |

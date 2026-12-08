@@ -803,7 +803,7 @@ function updateText(u, installed) {
     case 'failed':
       return `Could not check for updates: ${u.error}`;
     default:
-      return installed ? 'Updates are signed by Onibi Lab and installed automatically.' : 'Portable copy: updates are announced here; install Mizu with MizuSetup for automatic updates.';
+      return installed ? 'Updates are signed by Kagi Studio and installed automatically.' : 'Portable copy: updates are announced here; install Mizu with MizuSetup for automatic updates.';
   }
 }
 

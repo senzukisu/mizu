@@ -1,7 +1,7 @@
 //! Signed update manifests.
 //!
 //! Every release publishes `mizu-update.json` and `mizu-update.json.sig`. The signature is an
-//! ed25519 signature (made with Onibi Lab's offline release key) over the exact bytes of the
+//! ed25519 signature (made with Kagi Studio's offline release key) over the exact bytes of the
 //! JSON file; the matching public key is compiled into Mizu. The manifest names the installer
 //! and its SHA-256, so a tampered download, a tampered manifest or a manifest signed with any
 //! other key is rejected before anything is executed.
@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 
-/// Onibi Lab release signing key (public half). The private key never enters the repository.
+/// Kagi Studio release signing key (public half). The private key never enters the repository.
 pub const RELEASE_PUBLIC_KEY: &str = "0u2eZTPr5TBpkzDuUoFAI9Y1ypf9O9myVlNmXkiFZYI=";
 
 pub const MANIFEST_URL: &str = "https://github.com/senzukisu/mizu/releases/latest/download/mizu-update.json";

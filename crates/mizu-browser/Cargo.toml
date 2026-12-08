@@ -1,6 +1,6 @@
 [package]
 name = "mizu-browser"
-description = "Mizu – a modern, privacy-focused web browser by Onibi Lab."
+description = "Mizu – a modern, privacy-focused web browser by Kagi Studio."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

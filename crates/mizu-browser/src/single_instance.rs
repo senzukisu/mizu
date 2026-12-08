@@ -32,7 +32,7 @@ fn mutex_name(paths: &ProfilePaths) -> String {
         h ^= u64::from(b);
         h = h.wrapping_mul(0x0100_0000_01b3);
     }
-    format!("Local\\OnibiLab.Mizu.{h:016x}")
+    format!("Local\\KagiStudio.Mizu.{h:016x}")
 }
 
 /// Returns a guard if this is the first instance; otherwise forwards `args` and returns `None`.

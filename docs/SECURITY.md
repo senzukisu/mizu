@@ -137,7 +137,7 @@ The profile lives under `%LOCALAPPDATA%`, which is protected by Windows user ACL
 
 ## Updates
 
-- The release manifest is signed with an Onibi Lab ed25519 key kept offline. Only the public key is in the binary.
+- The release manifest is signed with an Kagi Studio ed25519 key kept offline. Only the public key is in the binary.
 - The installer URL must start with `https://github.com/senzukisu/mizu/releases/download/`, and its SHA-256 must match the
   signed manifest. Nothing runs before both checks pass.
 - The update runs only after the user agrees ("Update now"), as the same user and without elevation.

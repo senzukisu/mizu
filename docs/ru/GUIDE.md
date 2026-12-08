@@ -223,7 +223,7 @@ Brave, Vivaldi, Chromium, Opera, Opera GX и Firefox. Выберите, что �
 
 **Телеметрии нет.** Сам Mizu обращается только к серверам списков фильтров, адресам обновления скриптов, манифесту
 обновлений на GitHub и — только если вы их включили — к подсказкам поисковика. Ваши данные лежат в
-`%LOCALAPPDATA%\Onibi Lab\Mizu\User Data`.
+`%LOCALAPPDATA%\Kagi Studio\Mizu\User Data`.
 
 ### Mizu Shield
 
@@ -486,4 +486,4 @@ Ctrl+F, Ctrl+P, масштаб, F12 и Ctrl+1…9 обрабатывает ве�
 | На панели закладок то, чего я не добавлял | Правый щелчок → «Удалить» или скройте панель сочетанием Ctrl+Shift+B. |
 | Нет пункта «Открыть видео в …» | Поддерживаемый плеер не найден или выключен: «Настройки» → «Мультимедиа» → «Медиаплеер». |
 | «Нет среды выполнения WebView2» | Установите Microsoft Edge WebView2 Runtime с сайта Microsoft и запустите Mizu снова. |
-| Что-то другое | Журналы лежат в `%LOCALAPPDATA%\Onibi Lab\Mizu\User Data\logs`. Приложите последний к [issue](https://github.com/senzukisu/mizu/issues). |
+| Что-то другое | Журналы лежат в `%LOCALAPPDATA%\Kagi Studio\Mizu\User Data\logs`. Приложите последний к [issue](https://github.com/senzukisu/mizu/issues). |

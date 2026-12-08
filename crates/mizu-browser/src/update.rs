@@ -1,7 +1,7 @@
 //! Automatic updates of Mizu itself.
 //!
 //! Once a day (and on demand from `mizu://about`) Mizu downloads the signed release manifest
-//! from GitHub, verifies its ed25519 signature against the compiled-in Onibi Lab key, and – if
+//! from GitHub, verifies its ed25519 signature against the compiled-in Kagi Studio key, and – if
 //! the version is newer – downloads the installer and checks its SHA-256 against the signed
 //! manifest. Only then is "Restart to update" offered; the installer runs silently, waits for
 //! Mizu to exit, replaces the program files and starts Mizu again. The web engine itself is
@@ -53,6 +53,7 @@ fn installed_location() -> Option<String> {
     let r = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
+            // The key id keeps the studio's former name (see mizu-setup).
             &HSTRING::from(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\OnibiLab.Mizu"),
             &HSTRING::from("InstallLocation"),
             RRF_RT_REG_SZ,
