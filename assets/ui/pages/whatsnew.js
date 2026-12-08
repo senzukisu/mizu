@@ -7,6 +7,10 @@ const REPO = 'https://github.com/senzukisu/mizu';
 
 // Newest first. [icon, title, text, optional Mizu link]
 const RELEASES = [
+  { v: '0.4.3', name: 'Deep Water', items: [
+    ['sparkle', 'Mizu is now by Kagi Studio', 'The studio behind Mizu has a new name. Nothing else changes: same browser, same updates, same promise of no telemetry.', 'mizu://about/'],
+    ['folder', 'Your data moved with it', 'Your browser data now lives in the Kagi Studio folder. Passwords, sign-ins and settings came along by themselves.'],
+  ] },
   { v: '0.4.2', name: 'Deep Water', items: [
     ['eye', 'Who is reading your fingerprint', 'The Shield panel now lists the scripts on a page that read your device details — and marks the ones that look like fingerprinting.'],
     ['shield-check', 'Strict fingerprinting defence', 'Every site sees the same graphics card, a common screen size and the same hardware. For when standard is not enough.', 'mizu://settings/#privacy'],

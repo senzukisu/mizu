@@ -6,7 +6,7 @@ How to use a feature is in the [user guide](docs/GUIDE.md); what comes next is i
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.3] — 2026-12-08 · Deep Water
 
 ### Changed
 - Mizu is now made by **Kagi Studio** (formerly Onibi Lab). Browser data moves by itself from
