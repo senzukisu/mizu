@@ -20,8 +20,8 @@
 *水 (мидзу) по-японски значит «вода»: чистая, спокойная и легко принимающая нужную форму.*
 
 <p align="center">
-  <a href="https://github.com/senzukisu/mizu/blob/main/docs/media/mizu-promo.mp4"><img src="../media/mizu-promo.webp" width="860" alt="Промо Mizu: зимнее озеро, реклама тает в снег, вкладки собираются в ёлку"></a><br>
-  <a href="https://github.com/senzukisu/mizu/blob/main/docs/media/mizu-promo.mp4"><b>▶ Смотреть ролик со звуком (53 с)</b></a>
+  <a href="https://cdn.jsdelivr.net/gh/senzukisu/mizu@main/docs/media/mizu-promo.mp4"><img src="../media/mizu-promo.webp" width="860" alt="Промо Mizu: зимнее озеро, реклама тает в снег, вкладки собираются в ёлку"></a><br>
+  <a href="https://cdn.jsdelivr.net/gh/senzukisu/mizu@main/docs/media/mizu-promo.mp4"><b>▶ Смотреть ролик со звуком (53 с)</b></a>
 </p>
 
 ## Установка за минуту
