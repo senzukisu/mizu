@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: User guide and troubleshooting
+    url: https://github.com/senzukisu/mizu/blob/main/docs/GUIDE.md#troubleshooting
+    about: Answers to common problems. Worth a look first.
+  - name: Security problem
+    url: https://github.com/senzukisu/mizu/blob/main/docs/SECURITY.md#reporting-a-vulnerability
+    about: Please don't open a public issue. Read how to report it privately.

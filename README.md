@@ -19,6 +19,11 @@
 
 *水 (mizu) is Japanese for "water": clear, calm, and quick to take the shape of what you need.*
 
+<p align="center">
+  <a href="https://github.com/senzukisu/mizu/blob/main/docs/media/mizu-promo.mp4"><img src="docs/media/mizu-promo.webp" width="860" alt="Mizu promo: a snowy lake, ads melting into snow, tabs growing into a tree"></a><br>
+  <a href="https://github.com/senzukisu/mizu/blob/main/docs/media/mizu-promo.mp4"><b>▶ Watch the promo with sound (53 s)</b></a>
+</p>
+
 ## Install in a minute
 
 1. Download **`MizuSetup-0.4.3.exe`** from the [latest release](https://github.com/senzukisu/mizu/releases/latest).

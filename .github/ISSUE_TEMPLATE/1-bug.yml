@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in Mizu is broken or behaves strangely
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw and what you expected. Screenshots help.
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Tabs, groups and spaces
+        - Address bar and search
+        - Mizu Shield and privacy
+        - Passwords
+        - Music and video
+        - Bookmarks, history and downloads
+        - New tab and appearance
+        - Scripts and extensions
+        - Install and updates
+        - Speed and memory
+        - Translation
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Mizu version
+      description: Shown on mizu://about
+      placeholder: 0.4.3
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log or crash report
+      description: Optional. Logs can contain addresses of sites you visited, so read them before attaching.
