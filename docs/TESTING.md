@@ -14,7 +14,7 @@ cargo test --workspace
 ```
 
 ```bash
-node scripts/check-ui.mjs
+find assets/ui -name '*.js' -print0 | xargs -0 -n1 node --check
 ```
 
 ```bash
@@ -84,6 +84,8 @@ Use a fresh profile. Tick each line.
 ### Privacy and security
 
 - [ ] Shield: an ad test page; per-site switch; a custom rule; a generic `##.class` rule; a `:has-text()` rule.
+- [ ] Fingerprinting defence: `mizu://fingerprint` shows different values for Site A and Site B; Strict; off for one site.
+- [ ] HTTPS-First: an `http://` site opens over HTTPS; one without HTTPS shows the warning; "Remember for this site".
 - [ ] Site settings: cookies, Keep me signed in, Forget this site, permissions, zoom reset.
 - [ ] Per-site zoom is remembered and applied when coming back.
 - [ ] Passwords: save prompt after sign-in, fill from the key, CSV import/export.

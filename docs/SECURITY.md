@@ -8,11 +8,13 @@ What Mizu protects, how, and what it sends over the network.
 - Web pages cannot reach Mizu's own pages or commands; every message from a page needs a per-page secret token.
 - Passwords and kept session cookies are encrypted with your Windows account (DPAPI).
 - Updates are signed (ed25519) and checked twice before anything runs, and only after you agree.
+- Fingerprinting defence and HTTPS-First are on by default.
 - No telemetry. Crash reports stay on your PC.
 
 **Contents:** [Reporting a vulnerability](#reporting-a-vulnerability) · [Principles](#principles) ·
 [Processes and sandboxing](#processes-and-sandboxing) · [Trust levels](#trust-levels) · [Internal pages](#internal-pages) ·
-[Messages from pages](#messages-from-pages) · [Network](#network) · [Permissions](#permissions) ·
+[Messages from pages](#messages-from-pages) · [Network](#network) ·
+[HTTPS-First](#https-first) · [Fingerprinting defence](#fingerprinting-defence) · [Permissions](#permissions) ·
 [Pop-ups and external applications](#pop-ups-and-external-applications) · [Userscripts and extensions](#userscripts-and-extensions) ·
 [Downloads](#downloads) · [Media players](#media-players) · [Local data](#local-data) · [Passwords](#passwords) ·
 [Updates](#updates) · [Installer](#installer) · [Search suggestions](#search-suggestions) · [Telemetry](#telemetry)
@@ -67,6 +69,9 @@ the password-save prompt, generic element hiding and userscript storage. Each fe
 known only to the script Mizu injected; a message with a missing or wrong token is ignored. Even with a valid token a
 page can only *report* (a playing track, a submitted login, the classes it uses) — it cannot run commands.
 
+The fingerprinting report is the one message without a token, so a page can forge entries in it. It only fills the list in
+the Shield panel: unknown kinds are dropped, query strings are cut off, and at most 60 scripts are kept per page.
+
 ## Network
 
 - TLS 1.2/1.3 and certificate verification are handled by the engine. Certificate errors show the engine's error page
@@ -74,6 +79,33 @@ page can only *report* (a playing track, a submitted login, the classes it uses)
 - Mizu's own downloads (filter lists, userscripts) use HTTPS only, through the Windows certificate store, with size
   limits. Downloaded filter lists are validated before replacing the previous copy.
 - Userscripts requested over `http://` are upgraded to HTTPS.
+
+## HTTPS-First
+
+- A top-level `http://` address is opened over `https://` first. If that fails, Mizu shows a warning page; the
+  unencrypted version opens only when the user chooses it there.
+- The exception is kept until Mizu closes, or permanently with "Remember for this site". Settings → Privacy lists the
+  permanent ones.
+- Left alone: IP addresses, `localhost`, names without a dot, home-network names (`.local`, `.lan`, `.home.arpa` …) and
+  addresses with an explicit port, because local services rarely have HTTPS.
+
+## Fingerprinting defence
+
+Sites can recognise a browser by how it draws, plays sound and describes its hardware. Mizu changes those answers:
+
+| | Standard (default) | Strict |
+|---|---|---|
+| Canvas, WebGL, audio | slight noise | slight noise |
+| Graphics card | the maker only | the same generic card for everyone |
+| Processor, memory | rounded | fixed |
+| Screen | real | a common size, without the taskbar |
+| Battery, installed fonts API | hidden | hidden |
+
+- The noise depends on a random secret made at every start and on the site in the address bar. One site sees steady
+  values until Mizu restarts, two sites see different ones, and a tracker embedded in both cannot match them.
+- **Limits.** The defence is a script in the page, not a change to the engine, so a determined site may notice it. The IP
+  address, cookies of the site itself and signing in still identify you. It makes tracking harder; it is not anonymity.
+- `mizu://fingerprint` compares the values with and without the defence.
 
 ## Permissions
 
@@ -137,7 +169,7 @@ The profile lives under `%LOCALAPPDATA%`, which is protected by Windows user ACL
 
 ## Updates
 
-- The release manifest is signed with an Kagi Studio ed25519 key kept offline. Only the public key is in the binary.
+- The release manifest is signed with Kagi Studio's ed25519 key kept offline. Only the public key is in the binary.
 - The installer URL must start with `https://github.com/senzukisu/mizu/releases/download/`, and its SHA-256 must match the
   signed manifest. Nothing runs before both checks pass.
 - The update runs only after the user agrees ("Update now"), as the same user and without elevation.

@@ -152,6 +152,14 @@ so it is never missed. Pages talk back through `chrome.webview.postMessage` with
 per-page token (`mizu_media`, `mizu_pw`, `mizu_cosmetic`, userscript `GM_*`); messages with a wrong token are
 ignored.
 
+The **fingerprinting defence** (`assets/ui/shared/fingerprint.js`) is separate: it is registered once per view, before its
+first page, and runs in every page and frame. It derives its key from `hot::Hot::fp_secret` (new at each start) and the
+top-level site. Scripts that read such APIs are reported as `mizu_fp`, collected per tab in `scripts::FpReport` and shown
+in the Shield panel.
+
+**HTTPS-First** needs no script: `https.rs` decides whether an address should be upgraded, and `handler.rs` applies it when
+a top-level navigation starts. A failed upgrade leads to Mizu's warning page.
+
 The page's **context menu** is the engine's, plus entries the browser adds through `ViewHandler::context_items`
 (for example "Open video in VLC", handled by `players.rs`).
 

@@ -1,11 +1,11 @@
 # Developing Mizu
 
-How to build Mizu, change it safely and ship a release. For how the parts fit together see
+How to build Mizu, change it safely and send your change. For how the parts fit together see
 [ARCHITECTURE](ARCHITECTURE.md); for tests see [TESTING](TESTING.md).
 
 **Contents:** [Cheat sheet](#cheat-sheet) · [Set up](#set-up) · [Run](#run) · [Where things live](#where-things-live) ·
 [Recipes](#recipes) · [Code standards](#code-standards) · [Before a commit](#before-a-commit) ·
-[Releasing](#releasing) · [The signing key](#the-signing-key)
+[Sending a change](#sending-a-change) · [Building the installer](#building-the-installer) · [Releases](#releases)
 
 ---
 
@@ -17,10 +17,10 @@ How to build Mizu, change it safely and ship a release. For how the parts fit to
 | Run with a throwaway profile | `MIZU_USER_DATA="$TEMP/mizu-dev" MIZU_LOG=mizu=debug cargo run` |
 | Open a URL in the running copy | `cargo run -- https://example.com` |
 | Build next to a running copy | `CARGO_TARGET_DIR=target/alt cargo run` |
-| Check the interface scripts | `node scripts/check-ui.mjs` |
+| Check one interface script | `node --check assets/ui/pages/settings.js` |
 | Lint | `cargo clippy --workspace --all-targets -- -D warnings` |
 | Test | `cargo test --workspace` |
-| Release build | `powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Notes "…"` |
+| Optimised build | `cargo build --release -p mizu-browser` → `target/release/mizu.exe` |
 | Free disk space | `cargo clean` (a debug build is ~6 GB, release ~2 GB) |
 
 ---
@@ -32,7 +32,8 @@ How to build Mizu, change it safely and ship a release. For how the parts fit to
 - Visual Studio Build Tools → "Desktop development with C++" (MSVC and the Windows SDK; `rc.exe` builds the icon and
   manifest).
 - Microsoft Edge WebView2 Runtime (already on Windows 11).
-- Node.js — for `scripts/check-ui.mjs`.
+- Node.js — to check the syntax of interface scripts.
+- Git for Windows — its Git Bash runs the commands below.
 
 ---
 
@@ -101,7 +102,7 @@ How to build Mizu, change it safely and ship a release. For how the parts fit to
 - Add the Russian line to the dictionary in `assets/ui/shared/i18n.js`. Text with numbers or names goes into
   `PATTERNS` as a regular expression.
 - Mark website data (titles, addresses) with `translate="no"`.
-- `scripts/check-ui.mjs` refuses duplicate dictionary keys.
+- Keep dictionary keys unique: of two equal keys the later one silently wins.
 
 ### Styles
 
@@ -125,7 +126,7 @@ every palette and the dark theme keep working. Never use `innerHTML` with data; 
 ## Before a commit
 
 ```bash
-node scripts/check-ui.mjs
+find assets/ui -name '*.js' -print0 | xargs -0 -n1 node --check
 ```
 
 ```bash
@@ -136,44 +137,54 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-`check-ui.mjs` checks every interface script's syntax, duplicate translation keys, and global names that clash
-between shared and page scripts (a clash leaves a page blank). CI runs all three on every push
+The first command checks the syntax of every interface script. CI runs all three on every push
 (`.github/workflows/ci.yml`). Commit only when all three pass.
 
----
-
-## Releasing
-
-1. **Version** — set `X.Y.Z` in:
-   - `Cargo.toml` (workspace);
-   - `crates/mizu-browser/resources/mizu.rc` and `mizu.manifest`;
-   - `crates/mizu-setup/resources/setup.rc` and `setup.manifest`;
-   - the installer file name in `README.md` and `docs/ru/README.md`.
-2. **Docs** — a section in `CHANGELOG.md` and `docs/ru/CHANGELOG.md`; the guide and the roadmap (both languages) if
-   features changed.
-3. **Check** — the three commands above and the [manual checklist](TESTING.md#release-checklist).
-4. **Commit and push.**
-5. **Build:**
-
-   ```bash
-   powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Notes "Short release notes"
-   ```
-
-   `dist/` then holds `MizuSetup-X.Y.Z.exe`, `Mizu-X.Y.Z-portable-x64.zip`, `mizu-update.json` and
-   `mizu-update.json.sig`.
-6. **Try the installer:** silent install (`MizuSetup-X.Y.Z.exe /S`), start it with a test profile, then
-   `uninstall.exe --uninstall /S`. Mind an existing Start-menu shortcut: the installer replaces it.
-7. **Publish** a GitHub release `vX.Y.Z` with all four files. Installed copies find it through
-   `releases/latest/download/mizu-update.json` — open that URL to confirm it shows the new version.
-8. **After:** check CI is green; `cargo clean` if you need the space.
+No tool catches this one, so check it by eye: shared and page scripts live in one global scope. A top-level name declared
+in both (`const list` in `shared/` and in `pages/`) throws, and the page stays blank. Open the page you changed once.
 
 ---
 
-## The signing key
+## Sending a change
 
-Update manifests are signed with an ed25519 key at `%USERPROFILE%\.onibi\mizu-release.key` (`-Key` overrides it).
+1. For anything large, open an [issue](https://github.com/senzukisu/mizu/issues) first, so the work is not wasted.
+2. Fork the repository and create a branch.
+3. Make one change per pull request. Say what it does and how you checked it; add a screenshot if the interface changed.
+4. Update the documents it affects, in English and in Russian (`docs/ru/`). If you don't know one of the languages, say so
+   in the pull request.
 
-- **Never commit it** (`*.key` is ignored by git). Keep a backup somewhere safe: if it is lost, installed copies can
-  no longer verify updates.
-- `mizu-sign keygen <path>` makes a new key and prints the public key, which goes into `RELEASE_PUBLIC_KEY` in
-  `crates/mizu-update/src/lib.rs`.
+Security problems go through a [private report](SECURITY.md#reporting-a-vulnerability), not a pull request.
+
+---
+
+## Building the installer
+
+The installer carries the browser inside, so build the browser first and point `MIZU_SETUP_PAYLOAD` at it:
+
+```bash
+cargo build --release -p mizu-browser
+```
+
+```bash
+MIZU_SETUP_PAYLOAD="$(cygpath -w "$PWD/target/release/mizu.exe")" cargo build --release -p mizu-setup
+```
+
+The result is `target/release/MizuSetup.exe`. It works like the official one but is not an official release.
+
+---
+
+## Releases
+
+Kagi Studio builds and signs releases; the release tools and the signing key are not in this repository. Each release
+`vX.Y.Z` has four files:
+
+| File | What it is |
+|---|---|
+| `MizuSetup-X.Y.Z.exe` | the installer |
+| `Mizu-X.Y.Z-portable-x64.zip` | the portable copy |
+| `mizu-update.json` | the update manifest: version, installer address and SHA-256 |
+| `mizu-update.json.sig` | its ed25519 signature |
+
+Installed copies read the manifest from `releases/latest/download/` and accept it only if the signature matches
+`RELEASE_PUBLIC_KEY` in `crates/mizu-update/src/lib.rs`. If you distribute your own build, put your own key and update
+address there.

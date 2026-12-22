@@ -242,7 +242,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Development
 - **CI** on every push: interface script checks, Clippy with warnings as errors, and the test suite.
-- `scripts/check-ui.mjs`: syntax of every interface script, duplicate translations, and global name clashes between
+- An interface check: syntax of every interface script, duplicate translations, and global name clashes between
   shared and page scripts (the cause of the blank Settings page in 0.2.0 development).
 
 ## [0.2.1] — 2026-11-16

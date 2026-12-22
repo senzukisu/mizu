@@ -37,6 +37,8 @@ Windows 11 and most Windows 10 PCs. A **portable** zip is on the same page (no a
   Background tabs sleep; unload them by hand when you like.
 - **Blocks ads and trackers out of the box.** Mizu Shield understands uBlock Origin filter lists — network rules,
   scriptlets, generic and procedural element hiding. One click turns it off for a site.
+- **Makes you harder to track.** Fingerprinting defence gives every site slightly different values, third-party cookies
+  are blocked, and addresses open over HTTPS first.
 - **Keeps your data with you.** No telemetry. Passwords are encrypted with your Windows account; private windows leave
   nothing behind; crash reports stay on your PC.
 - **Shapes itself to you.** Tabs on top or on the side, tree tabs, groups, spaces, split view; palettes and any accent
@@ -48,7 +50,7 @@ Windows 11 and most Windows 10 PCs. A **portable** zip is on the same page (no a
 |---|---|
 | **Tabs** | Top strip or sidebar with pinned sites · tree tabs · groups · spaces · split view · sleeping and unloaded tabs · sessions restored after restarts and crashes |
 | **Address bar** | Suggestions from history, bookmarks and open tabs · `@keyword` engines · calculator and unit conversion · `>` quick actions · find on page |
-| **Privacy** | Mizu Shield · third-party cookies blocked · per-site settings (cookies, "Keep me signed in", permissions, zoom) · automatic cookie cleanup · Global Privacy Control |
+| **Privacy** | Mizu Shield · fingerprinting defence (Standard or Strict) with a report of the scripts that try · HTTPS-First · third-party cookies blocked · per-site settings (cookies, "Keep me signed in", permissions, zoom) · automatic cookie cleanup · Global Privacy Control |
 | **Passwords** | Save after sign-in, fill from the address bar, CSV import/export |
 | **Music and video** | Media panel for every playing tab · per-site volume · media keys · picture in picture · open in VLC / mpv / PotPlayer / MPC |
 | **New tab** | Your own tiles and folders · 13 backgrounds or your picture · clock, now playing, recent tabs, notes |
@@ -61,8 +63,24 @@ Windows 11 and most Windows 10 PCs. A **portable** zip is on the same page (no a
 </p>
 <p align="center">
   <img src="docs/screenshots/about.png" width="425" alt="About Mizu">
-  <img src="docs/screenshots/settings.png" width="425" alt="Settings">
+  <img src="docs/screenshots/settings.png" width="425" alt="Fingerprinting defence in Settings">
 </p>
+
+## Questions and answers
+
+**Is it free?** Yes. Mizu is free and open source (MPL-2.0).
+
+**Does it work with my sites?** Pages are drawn by the same Chromium engine as in Microsoft Edge. If a site misbehaves,
+click the shield and turn Shield off for that site; more fixes are in
+[Troubleshooting](docs/GUIDE.md#troubleshooting).
+
+**Can I bring my bookmarks and passwords?** Bookmarks, history and search engines: Settings → General → Import.
+Passwords: export a CSV file from the old browser and import it in Mizu Passwords.
+
+**What does Mizu send?** Only what a feature needs: filter list, script and update checks, and search suggestions if you
+turn them on. The full list is in [the guide](docs/GUIDE.md#what-mizu-sends).
+
+**Does it make me anonymous?** No. Sites still see your IP address and know you once you sign in.
 
 ## Good to know
 
