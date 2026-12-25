@@ -6,8 +6,9 @@ technical dependencies. There are no dates: a version ships when its "done when"
 **Principles:** stability → security → performance → maintainability → extensibility. A new feature never makes
 the first three worse.
 
-**Where we are:** 0.4.3 is out: Mizu is now made by Kagi Studio. Next: Mizu for Android (0.4.4), then encrypted backups (0.4.5); integration tests and a code-signed installer are still open from 0.3.x.
-What already shipped is listed version by version in the [changelog](CHANGELOG.md).
+**Where we are:** 0.4.4 is out, a release about polish: quick commands, a stronger Shield, a new start page, fixes.
+Next is Mizu for Android (0.4.5), then encrypted backups (0.4.6). Integration tests and a code-signed installer are
+still open from 0.3.x. What already shipped is listed version by version in the [changelog](CHANGELOG.md).
 
 Ideas and requests are welcome in [issues](https://github.com/senzukisu/mizu/issues).
 
@@ -29,8 +30,9 @@ Ideas and requests are welcome in [issues](https://github.com/senzukisu/mizu/iss
 | 0.4.1 | Deep Water | Fingerprinting defence, fingerprint check page | ✅ Released |
 | 0.4.2 | Deep Water | Fingerprinting report, strict mode | ✅ Released |
 | 0.4.3 | Deep Water | New studio name: Kagi Studio | ✅ Released |
-| **0.4.4** | Droplet | Mizu for Android (first version) | 🔜 Next |
-| 0.4.5 | Deep Water | Encrypted backups | Planned |
+| 0.4.4 | Deep Water | Quick commands, hiding elements with a click, new start page, security fixes | ✅ Released |
+| **0.4.5** | Droplet | Mizu for Android (first version) | 🔜 Next |
+| 0.4.6 | Deep Water | Encrypted backups | Planned |
 | 0.5 | Tide | Passwords v2 and optional end-to-end encrypted sync | Planned |
 | 0.6 | Estuary | Built-in tools: PDF, translation, reading mode; screen readers | Planned |
 | 0.7 | Rivers | Linux, macOS and iOS | Planned |
@@ -59,7 +61,7 @@ Released 2026-11-15. What it brought (details in the [changelog](CHANGELOG.md)):
 
 - **Cookies:** session cookies survive a restart, third-party cookies blocked by default, a site's cookies in the
   lock icon with "Clear site data".
-- **Links to apps** (`steam:`, `tg:`, `zoom:`, `mailto:`…) with a prompt, "always allow" per site and a list in
+- **Links to apps** (`steam:`, `zoom:`, `mailto:`…) with a prompt, "always allow" per site and a list in
   Settings.
 - **Find on page** in Mizu's own bar.
 - **Pinned tabs in the sidebar** as an icon grid with drag to pin; pinned tabs remember their page.
@@ -122,8 +124,9 @@ Shipped in steps, each one usable on its own:
 | **0.4.1 ✅** | **Fingerprinting defence** (standard) | A document-start script gives high-entropy APIs protective values: small per-site, per-session noise for canvas readback and audio, bucketed `hardwareConcurrency`/`deviceMemory`, no battery API, a common font list. Off per site from the lock icon. |
 | **0.4.2 ✅** | Fingerprinting report · strict mode | Shield shows which scripts read which APIs on the page. Strict mode also hides WebGL details and screen size precision. |
 | **0.4.3 ✅** | **Kagi Studio** | The studio is renamed from Onibi Lab: name in the app, installer and documents; the data folder moves by itself. |
-| **0.4.4 · "Droplet"** | **Mizu for Android** (first version) — water that fits in your pocket | Android System WebView behind the same `mizu-engine` interface, a thin Kotlin shell around the Rust core (storage, settings, Shield's filter engine, the tab model). A phone layout: address bar at the bottom, a tab grid, swipe between tabs. Shield through request interception plus Mizu's cosmetic and scriptlet layer; HTTPS-First and fingerprinting defence carried over; passwords in the Android Keystore. A signed APK on the GitHub releases page, updating itself like the desktop version. |
-| **0.4.5** | **Encrypted backup and restore** | One file with bookmarks, history, passwords, settings, scripts and tiles; key from a passphrase with Argon2id, sealed with XChaCha20-Poly1305 (RustCrypto crates, no own crypto). Restore checks integrity first and never half-applies. Optional scheduled backup to a folder you pick. |
+| **0.4.4 ✅** | **Quick commands** · a stronger Shield · a new start page | Type `/` to run things. Click an element to hide it for good, open links without tracking parameters, see what was blocked on this page. Search suggestions right on the new tab. Security fixes in scripts, updates and private windows. |
+| **0.4.5 · "Droplet"** | **Mizu for Android** (first version) — water that fits in your pocket | Android System WebView behind the same `mizu-engine` interface, a thin Kotlin shell around the Rust core (storage, settings, Shield's filter engine, the tab model). A phone layout: address bar at the bottom, a tab grid, swipe between tabs. Shield through request interception plus Mizu's cosmetic and scriptlet layer; HTTPS-First and fingerprinting defence carried over; passwords in the Android Keystore. A signed APK on the GitHub releases page, updating itself like the desktop version. |
+| **0.4.6** | **Encrypted backup and restore** | One file with bookmarks, history, passwords, settings, scripts and tiles; key from a passphrase with Argon2id, sealed with XChaCha20-Poly1305 (RustCrypto crates, no own crypto). Restore checks integrity first and never half-applies. Optional scheduled backup to a folder you pick. |
 
 **Ground rules**
 
@@ -137,7 +140,7 @@ two banks, two shops with 3-D Secure, Cloudflare and hCaptcha checks.
 
 **Done when:**
 - the test list works with HTTPS-First and standard fingerprinting defence on;
-- on Android (0.4.4): browsing, tabs, bookmarks, history, Shield and updates work on Android 10 and later, on a phone
+- on Android (0.4.5): browsing, tabs, bookmarks, history, Shield and updates work on Android 10 and later, on a phone
   and a tablet;
 - the noise is stable within a site and a session, and different across sites (checked by a test page);
 - a backup restores bit for bit on a clean profile, and a wrong passphrase or a damaged file is refused with a clear
@@ -175,13 +178,13 @@ WebView2 exists only on Windows, so each platform gets its own engine behind the
 |---|---|---|
 | macOS | WKWebView | H.264/AAC from the system; Shield through WebKit content rules plus Mizu's cosmetic and scriptlet layer |
 | Linux | WebKitGTK (or CEF) | WebKitGTK ships with distributions; CEF only if extensions are needed there |
-| Android | Android System WebView | Comes earlier, in **0.4.4** (see above); 0.7 brings it level with the desktop |
+| Android | Android System WebView | Comes earlier, in **0.4.5** (see above); 0.7 brings it level with the desktop |
 | iOS / iPadOS | WKWebView | Apple requires WebKit on iOS (outside the EU) |
 
 - **Already portable:** the interface (`assets/ui`), storage, settings, Shield's filter engine, userscripts and the
   tab model. Passwords switch to each platform's keychain instead of DPAPI.
 - **Platform specific:** the engine adapter, windows and input, the installer and updates.
-- **Mobile layout:** the one made for Android in 0.4.4 (bottom address bar, tab grid, gestures) is reused on iOS.
+- **Mobile layout:** the one made for Android in 0.4.5 (bottom address bar, tab grid, gestures) is reused on iOS.
 - **Extensions** stay Windows-first. On WebKit platforms, userscripts and Shield cover the most common needs.
 
 **Done when:** the core features work on every platform, as tracked in a parity table in

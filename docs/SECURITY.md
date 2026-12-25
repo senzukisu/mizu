@@ -67,7 +67,12 @@ by the engine. A web page cannot claim to be the chrome.
 Web pages may talk to Mizu only through `chrome.webview.postMessage`, and only for a few features: media controls,
 the password-save prompt, generic element hiding and userscript storage. Each feature gets a random token per page,
 known only to the script Mizu injected; a message with a missing or wrong token is ignored. Even with a valid token a
-page can only *report* (a playing track, a submitted login, the classes it uses) — it cannot run commands.
+page can only *report* (a playing track, a submitted login, the classes it uses) — it cannot run commands. What a
+message is about comes from the address the engine gives for its sender, not from the message or the address bar, so a
+login or a track cannot be reported in another site's name while pages change.
+
+**Hide an element** uses a token that works once. The page may only name a CSS selector: anything that could be more than
+that (a scriptlet, an exception, a second line) is refused, and the rule always applies to the site that sent it.
 
 The fingerprinting report is the one message without a token, so a page can forge entries in it. It only fills the list in
 the Shield panel: unknown kinds are dropped, query strings are cut off, and at most 60 scripts are kept per page.
@@ -79,6 +84,7 @@ the Shield panel: unknown kinds are dropped, query strings are cut off, and at m
 - Mizu's own downloads (filter lists, userscripts) use HTTPS only, through the Windows certificate store, with size
   limits. Downloaded filter lists are validated before replacing the previous copy.
 - Userscripts requested over `http://` are upgraded to HTTPS.
+- A file larger than its limit is an error; a cut-off file is never used.
 
 ## HTTPS-First
 
@@ -116,7 +122,10 @@ Requests whose kind cannot be described accurately are denied.
 
 ## Pop-ups and external applications
 
-Pop-ups without a user gesture are blocked. Links to external applications go through Mizu's own prompt, and schemes that have been used for attacks (`ms-msdt:`, `search-ms:`, `ms-officecmd:`, `shell:` …) are refused.
+Pop-ups without a user gesture are blocked. Links to external applications go through Mizu's own prompt, and schemes
+that have been used for attacks (`ms-msdt:`, `search-ms:`, `ms-officecmd:`, `shell:` …) are refused. Before an
+address is handed to Windows it is limited to 2048 characters and everything that is not a plain URL character is
+percent-encoded, so it cannot add arguments to the other program's command line.
 
 ## Userscripts and extensions
 
@@ -128,6 +137,8 @@ Pop-ups without a user gesture are blocked. Links to external applications go th
 - The install page shows the source, the sites the script runs on, unsupported APIs and a warning before installing.
 - Userscript sources are fetched over HTTPS only. Links to GitHub, GitLab, Gist and similar hosts are rewritten to
   their raw-file addresses. Automatic updates use `@updateURL`/`@downloadURL`.
+- A script from the web can never read a file from this PC, through `@require` or through an update. Only a script you
+  installed from a local file may, and never from a network share.
 - Extensions come from a file the user picks, or from the Chrome Web Store when the user presses "Add to Mizu" on a
   store page. CRX files are parsed and unpacked with zip-slip protection and a size limit, then copied into the
   profile. Private windows run without extensions.
@@ -135,7 +146,8 @@ Pop-ups without a user gesture are blocked. Links to external applications go th
 ## Downloads
 
 Files are saved through the engine, so Windows Mark-of-the-Web and SmartScreen checks (when enabled) apply.
-Mizu never opens a downloaded file automatically.
+Mizu never opens a downloaded file automatically. Characters in a file name that are invisible or reverse the text around
+them are replaced, so `photo` + a hidden mark + `gpj.exe` cannot look like a picture.
 
 ## Media players
 
@@ -172,10 +184,14 @@ The profile lives under `%LOCALAPPDATA%`, which is protected by Windows user ACL
 - The release manifest is signed with Kagi Studio's ed25519 key kept offline. Only the public key is in the binary.
 - The installer URL must start with `https://github.com/senzukisu/mizu/releases/download/`, and its SHA-256 must match the
   signed manifest. Nothing runs before both checks pass.
+- The installer waits in the profile folder and is checked once more right before it starts, with the file locked, so
+  nothing can swap it in between.
 - The update runs only after the user agrees ("Update now"), as the same user and without elevation.
 
 ## Installer
 
+- The installer and Mizu load Windows libraries from the system folder only. A library planted next to them, for example in
+  Downloads, is ignored.
 - Setup never asks for elevation; a folder the user cannot write to is refused with an explanation.
 - Uninstall deletes only `mizu.exe`, `uninstall.exe` and their temporary copies, then the folder if it is empty, so a
   folder chosen by mistake never loses other files. Browsing data is deleted only when the user ticks the option.
@@ -190,7 +206,7 @@ The profile lives under `%LOCALAPPDATA%`, which is protected by Windows user ACL
 
 ## Telemetry
 
-None. Mizu's own crash reports (version and where it failed) are written to the `crashes` folder in Mizu's user data and never
-sent. Crash dumps produced by the engine stay on the machine too (custom crash reporting is enabled, so nothing is
-uploaded to Microsoft by Mizu's choice). Note that SmartScreen, when enabled, checks addresses with Microsoft's service;
-the setting explains this.
+None. Mizu's own crash reports (version and where it failed) are written to the `crashes` folder in Mizu's user data
+and never sent. Crash dumps produced by the engine stay on the machine too (custom crash reporting is enabled, so
+nothing is uploaded to Microsoft by Mizu's choice). Note that SmartScreen, when enabled, checks addresses with
+Microsoft's service; the setting explains this.

@@ -56,9 +56,14 @@ How to build Mizu, change it safely and send your change. For how the parts fit 
 | You want to change… | Look in |
 |---|---|
 | tab order, pinning, groups, spaces, tree tabs | `crates/mizu-tabs` (pure logic, unit tested) |
+| starting up, opening windows | `crates/mizu-browser/src/app/launch.rs` |
+| toolbar, sidebar and panel views; focus, theme, closing | `crates/mizu-browser/src/app/surfaces.rs` |
 | windows, layout, split view | `crates/mizu-browser/src/window.rs` |
 | opening/closing/activating tabs, tab events | `crates/mizu-browser/src/tabs.rs` |
 | commands from the toolbar and panels | `crates/mizu-browser/src/commands.rs` |
+| what those commands do (open, copy, new tab…) | `crates/mizu-browser/src/actions.rs` |
+| quick commands (`/dark`) | the table in `crates/mizu-browser/src/quick.rs` |
+| data shown in panels and menus | `crates/mizu-browser/src/flyout_data.rs` |
 | data for Mizu's pages (`mizu://…`) | `crates/mizu-browser/src/internal.rs` |
 | settings and their defaults | `crates/mizu-settings/src/schema.rs` |
 | history, bookmarks, shortcuts tiles, import | `crates/mizu-storage` |
@@ -66,7 +71,7 @@ How to build Mizu, change it safely and send your change. For how the parts fit 
 | anything WebView2 / COM | `crates/mizu-engine` (the only crate that touches it) |
 | the toolbar, tab strip, sidebar | `assets/ui/chrome/` |
 | menus and panels | `assets/ui/flyout/` |
-| Mizu's pages | `assets/ui/pages/` |
+| Mizu's pages | `assets/ui/pages/` (`page.html`, `.js` and `.css`) |
 | colours, fonts, translations, icons | `assets/ui/shared/` (`tokens.css`, `i18n.js`, `icons.js`) |
 
 ---
@@ -84,9 +89,14 @@ How to build Mizu, change it safely and send your change. For how the parts fit 
 ### Add a page (`mizu://something`)
 
 1. Add a variant to `InternalPage` in `crates/mizu-core/src/internal.rs` (host and title).
-2. Create `assets/ui/pages/something.html` and `something.js`, and register both in `surface()` in
-   `crates/mizu-ui/src/assets.rs`.
+2. Create `something.html`, `something.js` and, if it needs its own styles, `something.css` in `assets/ui/pages/`.
+   Register them in `surface()` in `crates/mizu-ui/src/assets.rs`.
 3. Use the shared files (`/_/tokens.css`, `/_/pages.css`, `/_/bridge.js`, `/_/i18n.js`, `/_/icons.js`).
+
+### Add a quick command
+
+Add a line to `COMMANDS` in `quick.rs` (name, icon, title, words in English and Russian it can be found by) and a branch in
+`run`. Then add the Russian title to `i18n.js`.
 
 ### Add a setting
 
@@ -105,6 +115,8 @@ How to build Mizu, change it safely and send your change. For how the parts fit 
 - Keep dictionary keys unique: of two equal keys the later one silently wins.
 
 ### Styles
+
+What several pages share is in `shared/pages.css`; everything else belongs to the page's own file.
 
 Use the variables from `shared/tokens.css` (`--surface`, `--ink-2`, `--accent`, `--r-md` …), never fixed colours, so
 every palette and the dark theme keep working. Never use `innerHTML` with data; build elements with `h()` from

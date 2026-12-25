@@ -28,7 +28,8 @@ proprietary codecs, while Mizu stays a small native application. Everything engi
 
 ```
 crates/
-├── mizu-core         ids, omnibox classification, profile paths, internal page registry (no deps on Windows)
+├── mizu-core         ids, omnibox classification, calculator, tracking parameters, profile paths, internal page
+│                     registry (no deps on Windows)
 ├── mizu-settings     settings schema, defaults, validation, atomic TOML persistence
 ├── mizu-storage      SQLite: history, bookmarks, new tab tiles, downloads, permissions, session, logins;
 │                     import from other browsers; migrations, backup, recovery
@@ -129,7 +130,7 @@ filter list texts (cached in profile/filters) ─┐
 custom rules ─────────────────────────────────┼─► adblock-rust FilterSet ─► Engine (+ scriptlet/redirect resources)
 bundled essential list ───────────────────────┘                (compiled on a worker; swapped in atomically)
 
-NavigationStarting (top level) ─► document check (badware → interstitial)
+NavigationStarting (top level) ─► tracking parameters removed ─► document check (badware → interstitial)
                                 └► document script: site CSS + scriptlets + procedural filters + generic-hiding
                                    reporter + media hub + password capture + userscripts
 WebResourceRequested (every request) ─► check(url, page url, type) ─► block | redirect (data:) | strip params | + Sec-GPC
@@ -137,6 +138,10 @@ WebResourceRequested (every request) ─► check(url, page url, type) ─► bl
 page ─► {mizu_cosmetic: token, classes, ids} ─► hidden_class_id_selectors ─► CSS added to the page
 ```
 
+- **Hide an element** (`picker.rs`, `shared/picker.js`) runs once in the page when asked and adds a `site##selector` line
+  to the custom rules.
+- `mizu-privacy/category.rs` sorts blocked hosts into ads, analytics, social and other for the Shield panel. The counts
+  for the open page live in `hot::PageBlocked` and are gone with the page.
 - **Site-specific** element hiding and plain `:style()` rules become one stylesheet.
 - **Procedural** filters (`:has-text`, `:upward`, `:xpath`, `:matches-*`, actions `:remove`, `:remove-attr`…) are
   passed as JSON to a small in-page engine that re-applies them as the page changes.

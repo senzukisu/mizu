@@ -2,8 +2,8 @@
 
 Two layers: automated tests that run on every push, and a manual checklist before every release.
 
-**Contents:** [Automated tests](#automated-tests) · [Looking at the interface without clicking](#looking-at-the-interface-without-clicking) ·
-[Release checklist](#release-checklist)
+**Contents:** [Automated tests](#automated-tests) · [Looking at the interface without
+clicking](#looking-at-the-interface-without-clicking) · [Release checklist](#release-checklist)
 
 ---
 
@@ -21,7 +21,8 @@ find assets/ui -name '*.js' -print0 | xargs -0 -n1 node --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-CI (`.github/workflows/ci.yml`) runs the interface check on Linux and clippy plus the tests on Windows.
+CI (`.github/workflows/ci.yml`) runs clippy and all tests on Windows; on Linux it checks the interface scripts and
+tests the crates that do not depend on Windows.
 
 | Crate | What is covered |
 |---|---|
@@ -74,9 +75,11 @@ Use a fresh profile. Tick each line.
 
 ### Address bar and pages
 
-- [ ] Suggestions, `@g` keyword, calculator, `10 km in mi`, `>` quick actions, switch to tab.
+- [ ] Suggestions, `@g` keyword, calculator, `10 km in mi`, switch to tab.
+- [ ] Quick commands: `/` lists them, `/dark`, `/zoom 150`, `/shot`, a word in Russian; `@` lists engines.
 - [ ] Find on page: next/previous, match case, Esc.
 - [ ] Bookmarks: Ctrl+D, folders, the bar appears with its first bookmark, right-click menu.
+- [ ] New tab: suggestions, arrows and Esc; removing a tile and **Undo**.
 - [ ] New tab: add, edit, reorder tiles; make a folder by dropping a tile on another; customize panel.
 - [ ] History search and clearing; downloads pause/resume/retry, **Open with…**.
 - [ ] Import from an installed browser: Mizu's bookmarks bar is untouched unless the box is ticked.
@@ -84,6 +87,8 @@ Use a fresh profile. Tick each line.
 ### Privacy and security
 
 - [ ] Shield: an ad test page; per-site switch; a custom rule; a generic `##.class` rule; a `:has-text()` rule.
+- [ ] **Hide an element**: pick, wider, hide; still hidden after a reload; nothing saved in a private window.
+- [ ] A link with `?utm_source=x&id=1` opens with `id` only.
 - [ ] Fingerprinting defence: `mizu://fingerprint` shows different values for Site A and Site B; Strict; off for one site.
 - [ ] HTTPS-First: an `http://` site opens over HTTPS; one without HTTPS shows the warning; "Remember for this site".
 - [ ] Site settings: cookies, Keep me signed in, Forget this site, permissions, zoom reset.

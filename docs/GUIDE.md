@@ -49,7 +49,7 @@ Everything you can do in Mizu, grouped by task. Short on time? Read [Quick start
 | see two pages side by side | right-click a tab → **Open in split view** ([more](#split-view)) |
 | free memory | right-click a tab → **Unload other tabs** ([more](#sleeping-and-unloaded-tabs)) |
 | stop being asked about a site without HTTPS | tick **Remember for this site** on that page ([more](#secure-connections-https-first)) |
-| block a site's annoying element | Settings → Mizu Shield → **My rules** ([more](#mizu-shield)) |
+| hide an annoying part of a site | click the **shield** → **Hide an element**, then click it ([more](#mizu-shield)) |
 | fix a site Shield breaks | click the **shield** → turn it off for the site |
 | sign out of one site / forget it | lock icon → **Site settings** → **Forget this site** |
 | stay signed in to a site forever | lock icon → **Site settings** → **Keep me signed in** |
@@ -57,9 +57,11 @@ Everything you can do in Mizu, grouped by task. Short on time? Read [Quick start
 | pop a video out | hover it → **PiP**, or **Alt+Shift+P** ([more](#picture-in-picture)) |
 | open a video in VLC or mpv | right-click the video → **Open video in …** ([more](#open-in-a-media-player)) |
 | change a keyboard shortcut | Settings → **Shortcuts** ([more](#keyboard-shortcuts)) |
+| make a bright site dark | type `/darksite` on it ([more](#dark-sites)) |
 | change colours | Settings → **Appearance** ([more](#make-it-yours)) |
 | put folders on the new tab page | drag one tile onto another ([more](#new-tab-page)) |
 | use Tampermonkey scripts | Menu → **Scripts & extensions** ([more](#scripts-and-extensions)) |
+| do something without looking for it | type **/** in the address bar ([more](#quick-commands)) |
 | find any setting | Settings → search box (or **Ctrl+F** in Settings) |
 
 ---
@@ -156,7 +158,9 @@ the last private window closes. Extensions don't run there.
 | `@g rust`, `@w water`, `@gh mizu` | one search with Google, Wikipedia, GitHub (add your own keywords in Settings → Search) |
 | `2+2*3`, `(1,5+2)^2`, `15% * 80` | the answer; **Enter** copies it |
 | `10 km in mi`, `70 f to c`, `1,5 gb in mb` | the converted value; **Enter** copies it |
-| `>` | quick actions: clear this site's data, mute all, unload or close other tabs, new group, private window, open Mizu's pages… Type words to filter |
+| `/` or `>` | [quick commands](#quick-commands): dark theme, mute all, hide an element… |
+| `@` | the list of search engines; pick one and keep typing |
+| `* word` · `^ word` · `% word` | only bookmarks · only history · only open tabs |
 
 - **Suggestions** come from your history, bookmarks and Mizu's pages, computed on your PC. With **Search
   suggestions** on (Settings → Search), your search engine suggests too — that sends what you type to it, never in
@@ -164,7 +168,29 @@ the last private window closes. Extensions don't run there.
 - **Default search engine:** Settings → Search, or the letter button on the new tab page.
 - **Find on page:** **Ctrl+F**. **Enter / Shift+Enter** (or **F3 / Shift+F3**) next / previous, **Aa** matches case,
   **Esc** closes.
-- Icons on the right: the **key** (saved passwords for this site), the **star** (bookmark), the **shield**
+
+### Quick commands
+
+Type `/` and the commands appear, the most useful first. Keep typing to narrow them down: by name (`/mute`) or in your
+own words (`/turn off sound`). Arrows and **Enter** run one. They work in the new tab's search box too.
+
+| Command | What it does |
+|---|---|
+| `/dark` · `/light` · `/system` · `/darksite` | change the theme · darken this site |
+| `/mute` · `/unmute` · `/pause` · `/next` | sound and music in every tab |
+| `/shield` · `/block` | Shield on or off for this site · hide an element |
+| `/clean` · `/wipe` | clear this site's data · open the clearing dialog |
+| `/copy` · `/shot` · `/print` | copy the link without tracking parameters · save a picture of what the page shows · print |
+| `/split` · `/pin` · `/duplicate` · `/group` · `/only` · `/sleep` | tabs: side by side, pin, copy, group, close the others, unload the others |
+| `/zoom 150` | set the zoom; `/zoom` alone resets it |
+| `/private` · `/window` · `/reopen` · `/restart` | windows, the last closed tab, a restart that keeps your tabs |
+| `/settings` · `/history` · `/downloads` · `/passwords` … | Mizu's pages |
+
+If nothing matches, what you typed is an ordinary search.
+
+### Icons in the address bar
+
+- On the right: the **key** (saved passwords for this site), the **star** (bookmark), the **shield**
   (blocked count).
 
 ---
@@ -184,14 +210,17 @@ Vivaldi, Chromium, Opera, Opera GX and Firefox. Pick what to bring: bookmarks, h
 
 - **Ctrl+D** or the star saves the page to **Other bookmarks**. Choose another folder in the panel and new bookmarks
   go there from then on.
-- **Ctrl+Shift+O** opens the manager: search, drag to reorder, folders.
+- **Ctrl+Shift+O** opens the manager: search, drag to reorder, folders. Deleted a bookmark by mistake? Press **Undo**.
 - The **bookmarks bar** shows only what you put on it, and appears with its first bookmark. **Ctrl+Shift+B** shows or
   hides it. **Other bookmarks** sits at its right end.
 - Right-click a bookmark on the bar to open it in a new tab, window or private window, copy its link, or delete it.
 
 ### New tab page
 
-- **Tiles** are their own list, separate from bookmarks. **+** adds one, the pencil edits, drag to reorder.
+- **Search** gives the same suggestions as the address bar, commands included. Press **/** anywhere on the page to jump
+  to it; the letter button picks another search engine.
+- **Tiles** are their own list, separate from bookmarks. **+** adds one (and offers sites you open often), the pencil
+  edits, the cross removes with an **Undo**, drag to reorder. A tile shows the site's own icon once you have visited it.
 - **Folders:** drop a tile on the **middle** of another tile to make a folder (on a folder's middle to add to it; on a
   tile's edge to reorder). Click a folder to rename it, add or reorder its tiles, or take one out. Removing a folder
   keeps its tiles.
@@ -200,8 +229,8 @@ Vivaldi, Chromium, Opera, Opera GX and Firefox. Pick what to bring: bookmarks, h
 
 ### History
 
-**Ctrl+H.** Search, delete single entries, or clear the last hour, day, week, month or everything. Settings → Privacy
-→ **Clear when Mizu closes** can do it automatically.
+**Ctrl+H.** Search, delete single entries or everything from one site, or clear the last hour, day, week, month or
+everything. Settings → Privacy → **Clear when Mizu closes** can do it automatically.
 
 ### Downloads
 
@@ -223,7 +252,13 @@ manifest on GitHub, and — only if you turn them on — your search engine's su
 
 Blocks ads, trackers and known malicious sites with uBlock Origin–compatible filter lists.
 
-- The **shield** in the address bar shows how many requests were blocked. Click it to turn Shield off for the site.
+- The **shield** in the address bar shows how many requests were blocked. Click it to see what they were (ads,
+  analytics, social networks) and who sent them, or to turn Shield off for the site.
+- **Hide an element:** in the same panel (or type `/block`). Point at the thing you don't want, click, adjust with
+  **Wider** / **Narrower**, press **Hide**. It stays hidden on every visit; the rule is in **My rules**, delete it there
+  to bring the element back. Private windows hide it only until the page closes.
+- **Clean links:** `utm_source`, `gclid`, `fbclid` and similar parameters are removed before a page opens. They only
+  tell the site where you came from. Turn it off in Settings → Mizu Shield if a link needs them.
 - Settings → **Mizu Shield**:
   - **Filter lists:** turn lists on or off (Annoyances and EasyList Cookie are off by default) or add any list by its
     HTTPS address. Lists update by themselves; **Update lists now** forces it.
@@ -232,8 +267,8 @@ Blocks ads, trackers and known malicious sites with uBlock Origin–compatible f
 - What Shield understands: network rules, `$redirect`, `$removeparam`, scriptlets, and element hiding — per-site
   rules, generic rules (`##.ad-banner` on every site) and procedural rules (`:has-text()`, `:upward()`, `:xpath()`,
   `:remove()`, `:style()` and more), including content a page adds later.
-- `mizu://shield` is the dashboard: blocked today, this month and in total, a 30-day timeline, and the sites where
-  the most was blocked. The numbers never leave your PC.
+- `mizu://shield` is the dashboard: blocked today, this month and in total, a 30-day timeline, what kind of things they
+  were, the sites where the most was blocked, and every protection with its state. The numbers never leave your PC.
 
 ### Site settings
 
@@ -278,7 +313,7 @@ card's maker only; no battery or font list; short user-agent hints), so visits t
 
 ### Links to apps
 
-When a site wants to open Steam, Telegram, Zoom, your mail app or another program, Mizu asks first. **Always allow**
+When a site wants to open Steam, Discord, Zoom, your mail app or another program, Mizu asks first. **Always allow**
 remembers the choice for that site; Settings → Privacy → **Opening apps from sites** lists and removes them.
 
 ### Crash reports
@@ -357,8 +392,8 @@ Tampermonkey/Greasemonkey format. Menu → **Scripts & extensions** (`mizu://scr
 - **Settings → Appearance:** light, dark or system theme; palettes and any accent colour (optionally tinting the
   window); density; Soft, Round or Crisp style; Mica translucency (Windows 11); interface font; animations; toolbar
   buttons; tab layout.
-- **Zoom:** **Ctrl+plus / minus**, **Ctrl+wheel**, **Ctrl+0** returns to your default zoom. Mizu remembers the zoom **per site**; reset it
-  in the lock icon → Site settings. The default zoom is in Settings → Appearance.
+- **Zoom:** **Ctrl+plus / minus**, **Ctrl+wheel**, **Ctrl+0** returns to your default zoom. Mizu remembers the zoom
+  **per site**; reset it in the lock icon → Site settings. The default zoom is in Settings → Appearance.
 - **Language:** Settings → General → Language: Automatic (follows Windows), English or Russian. Restart to apply
   everywhere.
 - **Settings that need a restart** show a **Restart Mizu** button; your tabs come back.
@@ -368,12 +403,24 @@ Tampermonkey/Greasemonkey format. Menu → **Scripts & extensions** (`mizu://scr
   you press Enter; **Load pinned tabs after start** gets pinned sites ready in the background. The loading bar under
   the address bar follows the page's real progress.
 
+### Dark sites
+
+With the dark theme on, Mizu asks every site for its dark version. Sites that have one use it, unless you chose
+something else in the site's own settings (Wikipedia, for example, keeps its own switch). Sites that have none stay light. To
+darken such a site, type `/darksite` while on it, or open the lock icon → **Site settings** → **Dark version of this
+site**. The same command turns it off. To darken every site at once: Settings → Experimental → **Dark mode for every
+site**. In a private window the command darkens only the open page and nothing is remembered.
+
 ### Experimental features
 
 Settings → **Experimental**: features being tried out — they may change or go away, and turning one off undoes it.
 
 - **Dark mode for every site** — with the dark theme, the engine darkens light pages (restart).
 - **Thin scrollbars** — slim, Windows 11–style scrollbars (restart).
+- **Softer pictures at night** — in the dark theme pictures and video are slightly darker; point at one to see it as it is.
+- **Less motion on websites** — sites are asked to skip animations (restart).
+- **Copy anywhere** — select, copy and right-click where a site forbids it.
+- **YouTube without Shorts**.
 - **Parallel downloading** — big files over several connections (restart).
 - **Double-click closes a tab** and **Mouse wheel switches tabs** (with side tabs, hold Shift).
 
@@ -469,4 +516,5 @@ Type these in the address bar:
 | The bookmarks bar shows things I didn't add | Right-click them → Delete, or hide the bar with Ctrl+Shift+B. |
 | "Open video in …" is missing | No supported player was found, or it's off: Settings → Media → Media player. |
 | "WebView2 Runtime missing" | Install the Microsoft Edge WebView2 Runtime from Microsoft, then start Mizu again. |
+| Part of a page vanished after I hid something | Settings → Mizu Shield → **My rules**: delete the line for that site. |
 | Something else | Logs are in `%LOCALAPPDATA%\Kagi Studio\Mizu\User Data\logs`. Attach the latest one to an [issue](https://github.com/senzukisu/mizu/issues). |

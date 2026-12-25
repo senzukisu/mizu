@@ -10,6 +10,7 @@
   <a href="docs/GUIDE.md">User guide</a> ·
   <a href="CHANGELOG.md">What's new</a> ·
   <a href="ROADMAP.md">Roadmap</a> ·
+  <a href="https://senzukisu.github.io/mizu/">Website</a> ·
   <a href="docs/ru/README.md">По-русски</a>
 </p>
 
@@ -26,7 +27,7 @@
 
 ## Install in a minute
 
-1. Download **`MizuSetup-0.4.3.exe`** from the [latest release](https://github.com/senzukisu/mizu/releases/latest).
+1. Download **`MizuSetup-0.4.4.exe`** from the [latest release](https://github.com/senzukisu/mizu/releases/latest).
 2. Run it and press **Install**. No administrator rights are needed.
 3. The welcome tour lets you import from your old browser and make Mizu the default — or skip both and do it later in
    Settings → General.
@@ -48,17 +49,18 @@ Windows 11 and most Windows 10 PCs. A **portable** zip is on the same page (no a
   nothing behind; crash reports stay on your PC.
 - **Shapes itself to you.** Tabs on top or on the side, tree tabs, groups, spaces, split view; palettes and any accent
   colour; your own shortcuts; userscripts and Chrome extensions.
+- **Easy on the eyes.** Sites follow the browser's dark theme, and `/darksite` darkens the ones that have none.
 
 ## What's inside
 
 | | |
 |---|---|
 | **Tabs** | Top strip or sidebar with pinned sites · tree tabs · groups · spaces · split view · sleeping and unloaded tabs · sessions restored after restarts and crashes |
-| **Address bar** | Suggestions from history, bookmarks and open tabs · `@keyword` engines · calculator and unit conversion · `>` quick actions · find on page |
-| **Privacy** | Mizu Shield · fingerprinting defence (Standard or Strict) with a report of the scripts that try · HTTPS-First · third-party cookies blocked · per-site settings (cookies, "Keep me signed in", permissions, zoom) · automatic cookie cleanup · Global Privacy Control |
+| **Address bar** | Suggestions from history, bookmarks and open tabs · `@keyword` engines · calculator and unit conversion · quick commands with `/` · find on page |
+| **Privacy** | Mizu Shield · click an element to hide it · links without tracking parameters · fingerprinting defence (Standard or Strict) with a report of the scripts that try · HTTPS-First · third-party cookies blocked · per-site settings (cookies, "Keep me signed in", permissions, zoom) · automatic cookie cleanup · Global Privacy Control |
 | **Passwords** | Save after sign-in, fill from the address bar, CSV import/export |
 | **Music and video** | Media panel for every playing tab · per-site volume · media keys · picture in picture · open in VLC / mpv / PotPlayer / MPC |
-| **New tab** | Your own tiles and folders · 13 backgrounds or your picture · clock, now playing, recent tabs, notes |
+| **New tab** | Search with suggestions · your own tiles and folders · 13 backgrounds or your picture · clock, now playing, recent tabs, notes |
 | **Moving in** | Import from Chrome, Edge, Brave, Vivaldi, Opera or Firefox |
 | **Add-ons** | Tampermonkey-style userscripts · Chrome Web Store extensions (Manifest V3) |
 | **Engine and updates** | Microsoft Edge WebView2 (current Chromium, H.264/AAC/AV1, hardware decoding) · signed automatic updates that ask first · English and Russian |
@@ -67,8 +69,11 @@ Windows 11 and most Windows 10 PCs. A **portable** zip is on the same page (no a
   <img src="docs/screenshots/vertical-tabs.png" width="860" alt="Vertical tabs with a one-row toolbar">
 </p>
 <p align="center">
+  <img src="docs/screenshots/commands.png" width="860" alt="Quick commands: type / and pick one">
+</p>
+<p align="center">
   <img src="docs/screenshots/about.png" width="425" alt="About Mizu">
-  <img src="docs/screenshots/settings.png" width="425" alt="Fingerprinting defence in Settings">
+  <img src="docs/screenshots/settings.png" width="425" alt="Experimental features in Settings">
 </p>
 
 ## Questions and answers
@@ -89,7 +94,7 @@ turn them on. The full list is in [the guide](docs/GUIDE.md#what-mizu-sends).
 
 ## Good to know
 
-- Windows only for now. Android is planned for 0.4.4, Linux, macOS and iOS for 0.7 ([roadmap](ROADMAP.md)).
+- Windows only for now. Android is planned for 0.4.5, Linux, macOS and iOS for 0.7 ([roadmap](ROADMAP.md)).
 - Extensions must be Chromium Manifest V3. They have no toolbar buttons yet, so their pages open in a tab. Firefox
   add-ons are not supported.
 - Screen reader support is limited until Mizu provides its own accessibility tree (planned for 0.6).

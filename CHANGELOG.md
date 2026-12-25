@@ -6,6 +6,55 @@ How to use a feature is in the [user guide](docs/GUIDE.md); what comes next is i
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.4] — 2026-12-25 · Deep Water
+
+### Added
+- **Quick commands.** Type `/` in the address bar or on the new tab: change the theme, mute every tab, hide an element,
+  set the zoom, copy a clean link, save a picture of the page and about forty more. `@` lists your search engines;
+  `*`, `^` and `%` search only bookmarks, history or open tabs.
+- **Hide an element.** Shield panel → **Hide an element**, click the thing you don't want to see, done. The rule is kept
+  for that site.
+- **Clean links.** `utm_source`, `gclid`, `fbclid` and other tracking parameters are removed before a page opens
+  (Settings → Mizu Shield).
+- **Shield shows its work:** what was blocked on this page, by whom, and whether it was an ad, analytics or a social
+  network. The dashboard sums it up and lists every protection with its state.
+- **Dark version of a site.** Some sites have no dark theme of their own. Type `/darksite`, or turn it on in Site settings,
+  and Mizu darkens that site at once and on every visit.
+- **Four new experiments** (Settings → Experimental): softer pictures at night, less motion on websites, copying and
+  right-clicking where a site forbids them, YouTube without Shorts.
+- **New tab:** suggestions while you type, real site icons on tiles, sites you open often when you add one, and
+  **Undo** after removing a tile.
+- History can forget everything from one site; a deleted bookmark can be brought back with **Undo**; bookmarks show site
+  icons.
+- A link to [Mizu's website](https://senzukisu.github.io/mizu/) in About Mizu.
+
+### Changed
+- The new tab, Shield and About pages have a new look.
+- `/` jumps to the search box on Mizu's pages, and **Enter** saves in dialogs.
+- Pages load only the styles they need, and panels redraw only when something has changed.
+
+### Fixed
+- In the dark theme, some sites without a background of their own showed black text on a dark page.
+- History missed a page when you left it before everything on it had loaded.
+- A tab could show a plain globe or the previous site's icon.
+- On sites that redirect, Mizu's page scripts could run twice.
+- The Shield panel listed what was blocked everywhere instead of on this page.
+- Some panels were cut off at the bottom in Russian.
+- The window froze for a second while the import page counted another browser's history.
+- Hiding rules did not work on sites with a strict security policy, and pages with very many styles lost some of them.
+
+### Security
+- Userscripts from the web can no longer read files from this PC through `@require` or an update.
+- Logins and tracks reported by a page are always tied to the page that sent them, also while pages change.
+- Addresses passed to other programs are encoded and limited in length.
+- The downloaded update is checked again right before it starts.
+- A damaged extension file can no longer crash Mizu.
+- Mizu and its installer load Windows libraries from the system folder only, so a file planted next to them (say, in
+  Downloads) is never run.
+- Invisible characters in the names of downloads are replaced: a program can no longer pose as a picture.
+- User names and passwords written inside an address (`https://name:password@site`) are not kept in history.
+- "Open in new window" from a private window stays private, and private downloads no longer appear in normal windows.
+
 ## [0.4.3] — 2026-12-08 · Deep Water
 
 ### Changed
