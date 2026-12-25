@@ -64,6 +64,17 @@ fn themed_html(key: ViewKey, body: &[u8]) -> Vec<u8> {
 
 impl ViewHandler for Dispatcher {
     fn on_event(&self, key: ViewKey, event: ViewEvent) {
+        // A navigation that became a download (or failed before a page came) leaves the old
+        // page in place: the tab's address for blocking and scripts goes back to that page.
+        if let ViewEvent::NavigationCompleted { navigation_id, success: false, .. } = &event {
+            let newest = hot::with(|h| h.nav_ids.get(&key) == Some(navigation_id)).unwrap_or(false);
+            if let Some(v) = hot::view(key).filter(|_| newest) {
+                let shown = v.source();
+                if !shown.is_empty() {
+                    hot::with(|h| h.top_urls.insert(key, shown));
+                }
+            }
+        }
         queue::push(Queued::View(key, event));
     }
 
@@ -108,7 +119,10 @@ impl ViewHandler for Dispatcher {
     fn on_navigation_starting(&self, key: ViewKey, req: &NavigationRequest) -> NavigationDecision {
         let uri = req.uri.as_str();
         // A shortcut being recorded in Settings ends when the page goes away.
-        hot::with(|h| h.capturing_keys.remove(&key));
+        hot::with(|h| {
+            h.capturing_keys.remove(&key);
+            h.nav_ids.insert(key, req.navigation_id);
+        });
         match hot::role(key) {
             Some(Role::Chrome(_)) => {
                 return if uri == CHROME_URL || uri == SIDEBAR_URL { NavigationDecision::Allow } else { NavigationDecision::Cancel };
@@ -182,6 +196,34 @@ impl ViewHandler for Dispatcher {
                 return NavigationDecision::Cancel;
             }
 
+            // Links with tracking parameters open without them.
+            let cleaned = hot::with(|h| {
+                if !h.strip_tracking || req.history_navigation || req.has_body || crate::shield::allowlisted(&h.allowlist, uri) {
+                    return None;
+                }
+                let clean = mizu_core::tracking::clean(uri);
+                match (&clean, h.stripped.get(&key)) {
+                    (Some(c), Some(last)) if c == last => return None,
+                    (Some(c), _) => {
+                        h.stripped.insert(key, c.clone());
+                    }
+                    (None, Some(last)) if last != uri => {
+                        h.stripped.remove(&key);
+                    }
+                    _ => {}
+                }
+                clean
+            })
+            .flatten();
+            if let Some(target) = cleaned {
+                queue::with_app(move |_| {
+                    if let Some(v) = hot::view(key) {
+                        v.navigate(&target);
+                    }
+                });
+                return NavigationDecision::Cancel;
+            }
+
             // Document-level blocking (badware, known malicious hosts).
             let blocked = hot::with(|h| {
                 let blocker = h.blocker.as_ref()?;
@@ -204,7 +246,7 @@ impl ViewHandler for Dispatcher {
             let script = hot::with(|h| {
                 h.top_urls.insert(key, uri.to_owned());
                 if !req.redirect {
-                    h.page_blocked.insert(key, 0);
+                    h.page_blocked.insert(key, hot::PageBlocked::default());
                     h.fp_report.remove(&key);
                     h.nav_started.insert(key, std::time::Instant::now());
                 }
@@ -212,6 +254,7 @@ impl ViewHandler for Dispatcher {
             })
             .flatten();
             let len = script.as_ref().map_or(0, String::len);
+            let script = script.zip(mizu_core::omnibox::origin_of(uri)).map(|(js, origin)| (origin, js));
             if let Some(v) = hot::view(key) {
                 v.set_document_script(script);
             }
@@ -382,7 +425,7 @@ fn resource_decision(key: ViewKey, req: &ResourceRequest) -> ResourceDecision {
         if verdict.is_blocking() {
             h.stats.record(uri, &source);
             h.stats_dirty = true;
-            *h.page_blocked.entry(key).or_default() += 1;
+            h.page_blocked.entry(key).or_default().add(uri);
         }
         (verdict, gpc, reduce_hints)
     });

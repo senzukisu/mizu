@@ -612,11 +612,6 @@ impl TabStrip {
         next
     }
 
-    /// Tabs ordered by how recently they were active (most recent first).
-    pub fn recently_active(&self) -> &[TabId] {
-        &self.activation_order
-    }
-
     pub fn snapshot(&self) -> WindowSnapshot {
         WindowSnapshot {
             tabs: self

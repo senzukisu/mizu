@@ -64,6 +64,12 @@ impl Queued {
 
 /// Results from worker threads.
 pub enum WorkerResult {
+    /// The finished answer to a page's request.
+    Reply {
+        key: mizu_engine::ViewKey,
+        rid: u64,
+        value: serde_json::Value,
+    },
     SearchSuggestions {
         window: mizu_core::ids::WindowId,
         query: String,
@@ -108,7 +114,7 @@ pub fn set_target(hwnd: HWND) {
 }
 
 pub fn target() -> HWND {
-    HWND(TARGET.with(|t| t.get()) as *mut _)
+    HWND(TARGET.with(|c| c.get()) as *mut _)
 }
 
 pub fn push(item: Queued) {
@@ -160,7 +166,7 @@ pub fn worker_channel() -> (WorkerSender, mpsc::Receiver<WorkerResult>) {
     (
         WorkerSender {
             tx,
-            hwnd: TARGET.with(|t| t.get()),
+            hwnd: TARGET.with(|c| c.get()),
         },
         rx,
     )

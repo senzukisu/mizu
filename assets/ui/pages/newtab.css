@@ -1,0 +1,870 @@
+/* Only for mizu://newtab. What several pages share is in ../shared/pages.css. */
+
+/* ── Layout ──────────────────────────────────────────────────── */
+.p-newtab {
+  overflow-x: hidden;
+}
+.nt {
+  position: relative;
+  z-index: 1;
+  max-width: 860px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: clamp(28px, 11vh, 130px) 24px 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+.nt-hello {
+  text-align: center;
+}
+.nt-clock {
+  font: 250 clamp(56px, 9vw, 84px)/1 var(--font-display);
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.nt-greet {
+  margin-top: 10px;
+  color: var(--ink-2);
+  font-size: 16px;
+}
+.nt-wave {
+  position: fixed;
+  left: -10%;
+  right: -10%;
+  bottom: -40px;
+  height: 34vh;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 46% at 30% 100%, color-mix(in srgb, var(--wave) 80%, transparent), transparent 70%),
+    radial-gradient(90% 62% at 75% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+  animation: drift 14s ease-in-out infinite alternate;
+}
+
+/* ── Search box and its suggestions ──────────────────────────── */
+.nt-search {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  max-width: 660px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px 0 10px;
+  border-radius: 29px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(14px);
+  transition: box-shadow var(--t-med), border-color var(--t-med);
+}
+[data-style="crisp"] .nt-search {
+  border-radius: var(--r-lg);
+}
+.nt-search:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: var(--shadow), 0 0 0 4px var(--accent-soft);
+}
+.nt-search svg.icon {
+  color: var(--ink-3);
+}
+.nt-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none !important;
+  font-size: 16px;
+  outline: none;
+  padding: 0;
+}
+.nt-engine {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 38px;
+  padding: 0 10px 0 13px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  flex: none;
+}
+.nt-engine svg.icon {
+  color: inherit;
+}
+.nt-engine:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.nt-engines,
+.nt-sugs {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 5;
+  padding: 6px;
+  border-radius: 18px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: nt-pop var(--t-med) var(--ease);
+}
+.nt-engines {
+  min-width: 230px;
+}
+.nt-sugs {
+  right: 0;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.nt-engines button,
+.nt-sugs .sug {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.nt-engines button:hover,
+.nt-engines button:focus-visible,
+.nt-engines button.on,
+.nt-sugs .sug.sel {
+  background: var(--surface-3);
+}
+.nt-sugs .sug.sel svg.icon {
+  color: var(--accent);
+}
+.nt-engines .ei {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 12px;
+}
+.nt-sugs .t,
+.nt-sugs .d {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nt-sugs .t {
+  flex: 0 1 auto;
+}
+.nt-sugs .d {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.nt-sugs .k-command .d {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+.nt-sugs kbd {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line-2);
+  color: var(--ink-3);
+  font: 500 11.5px/1.4 var(--font);
+}
+
+/* ── Tiles ───────────────────────────────────────────────────── */
+.nt-tiles {
+  --tile: 116px;
+  --face: 56px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+.nt-tiles.size-small {
+  --tile: 92px;
+  --face: 44px;
+}
+.nt-tiles.size-large {
+  --tile: 142px;
+  --face: 72px;
+}
+.nt-tile {
+  position: relative;
+  width: var(--tile);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 8px 12px;
+  border: 0;
+  border-radius: var(--r-xl);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: none !important;
+  transition: background var(--t-fast);
+}
+.nt-tile:hover,
+.nt-tile:focus-within {
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+}
+.nt-tile .fav {
+  width: var(--face);
+  height: var(--face);
+  border-radius: calc(var(--face) * 0.3);
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--face) * 0.38);
+  font-weight: 700;
+  box-shadow: 0 2px 10px rgb(10 20 35 / 0.08);
+  transition: transform var(--t-med) var(--ease);
+}
+.nt-tile:hover .fav {
+  transform: translateY(-3px);
+}
+/* A site's own icon sits on a plain card, so dark and light icons both read well. */
+.nt-tile .fav.img {
+  background: #fff;
+  border: 1px solid var(--line);
+}
+[data-theme="dark"] .nt-tile .fav.img {
+  background: #e9eef3;
+  border-color: transparent;
+}
+.nt-tile .fav.img.dark {
+  background: #26303c;
+  border-color: transparent;
+}
+.nt-tile .fav.img img {
+  width: 54%;
+  height: 54%;
+  object-fit: contain;
+}
+.nt-tile span {
+  width: 100%;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.nt-tile.add .fav {
+  border: 1.5px dashed var(--line-2);
+  background: none;
+  box-shadow: none;
+  color: var(--ink-3);
+}
+.nt-tile.add:hover .fav {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.nt-tile-acts {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--t-fast);
+}
+.nt-tile:hover .nt-tile-acts,
+.nt-tile:focus-within .nt-tile-acts {
+  opacity: 1;
+}
+.nt-tile-act {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+  color: var(--ink-2);
+  box-shadow: var(--shadow);
+}
+.nt-tile-act:hover {
+  color: var(--accent);
+}
+.nt-tile.dragging {
+  opacity: 0.4;
+}
+.nt-tile.drop {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.nt-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.nt-ideas button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 190px;
+  height: 34px;
+  padding: 0 12px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.nt-ideas button:hover {
+  border-color: var(--accent-line);
+}
+.nt-ideas .fav {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex: none;
+}
+.nt-ideas span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Under the tiles ─────────────────────────────────────────── */
+.nt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.nt-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 15px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  color: var(--ink-2) !important;
+  font: 500 13px/1 var(--font);
+  text-decoration: none !important;
+  cursor: pointer;
+}
+.nt-stats svg.icon {
+  color: var(--accent);
+}
+.nt-stats:hover {
+  border-color: var(--accent-line);
+  color: var(--ink) !important;
+}
+.nt-stats kbd {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 700 12px/1.3 var(--font-mono);
+}
+.nt-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--warn);
+}
+.nt-banner span {
+  color: var(--ink);
+  flex: 1;
+}
+.nt-private {
+  text-align: center;
+  color: var(--ink-2);
+  max-width: 560px;
+}
+.nt-private svg.icon {
+  color: var(--accent);
+}
+.nt-private h1 {
+  font: 600 28px/1.2 var(--font-display);
+  color: var(--ink);
+  margin: 10px 0 8px;
+}
+.nt-private .small {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+
+/* ── Backgrounds ─────────────────────────────────────────────── */
+body[data-ntbg='dawn'] {
+  background: radial-gradient(120% 80% at 20% 0%, color-mix(in srgb, #f59e6b 22%, transparent), transparent 60%), radial-gradient(100% 70% at 90% 100%, color-mix(in srgb, #f472b6 16%, transparent), transparent 60%), var(--frame);
+}
+body[data-ntbg='dusk'] {
+  background: radial-gradient(120% 80% at 80% 0%, color-mix(in srgb, #8b5cf6 24%, transparent), transparent 60%), radial-gradient(100% 70% at 10% 100%, color-mix(in srgb, #f43f5e 14%, transparent), transparent 60%), var(--frame);
+}
+body[data-ntbg='aurora'] {
+  background: radial-gradient(120% 70% at 30% 0%, color-mix(in srgb, #34d399 20%, transparent), transparent 60%), radial-gradient(90% 70% at 85% 30%, color-mix(in srgb, #22d3ee 16%, transparent), transparent 60%), var(--frame);
+}
+body[data-ntbg='sea'] {
+  background: radial-gradient(120% 80% at 50% 110%, color-mix(in srgb, #2f7de1 26%, transparent), transparent 60%), radial-gradient(80% 60% at 0% 0%, color-mix(in srgb, #38bdf8 12%, transparent), transparent 60%), var(--frame);
+}
+body[data-ntbg='accent'] {
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 62%), radial-gradient(90% 60% at 100% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--frame);
+}
+body[data-ntbg='forest'] {
+  background: radial-gradient(120% 80% at 20% 0%, color-mix(in srgb, #4d7c0f 24%, transparent), transparent 60%), radial-gradient(100% 70% at 90% 100%, color-mix(in srgb, #166534 22%, transparent), transparent 60%), var(--frame);
+}
+body[data-ntbg='sakura'] {
+  background: radial-gradient(120% 80% at 80% 0%, color-mix(in srgb, #f9a8d4 26%, transparent), transparent 60%), radial-gradient(100% 70% at 10% 100%, color-mix(in srgb, #fda4af 18%, transparent), transparent 60%), var(--frame);
+}
+body[data-ntbg='ember'] {
+  background: radial-gradient(120% 70% at 50% 110%, color-mix(in srgb, #ea580c 28%, transparent), transparent 60%), radial-gradient(80% 60% at 100% 0%, color-mix(in srgb, #dc2626 14%, transparent), transparent 60%), var(--frame);
+}
+body[data-ntbg='nebula'] {
+  background: radial-gradient(70% 60% at 25% 25%, color-mix(in srgb, #7c3aed 26%, transparent), transparent 60%), radial-gradient(70% 60% at 80% 70%, color-mix(in srgb, #0ea5e9 20%, transparent), transparent 60%), radial-gradient(50% 40% at 60% 20%, color-mix(in srgb, #db2777 16%, transparent), transparent 60%), var(--frame);
+}
+body[data-ntbg='glacier'] {
+  background: linear-gradient(180deg, color-mix(in srgb, #bae6fd 22%, transparent), transparent 55%), radial-gradient(90% 60% at 80% 100%, color-mix(in srgb, #67e8f9 14%, transparent), transparent 60%), var(--frame);
+}
+body[data-ntbg='graphite'] {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ink) 10%, transparent), transparent 55%), radial-gradient(90% 70% at 100% 100%, color-mix(in srgb, var(--ink) 8%, transparent), transparent 60%), var(--frame);
+}
+body[data-ntbg] {
+  background-attachment: fixed;
+}
+body[data-ntbg='image'] {
+  background: var(--frame) center / cover fixed;
+}
+body[data-ntbg='image'] :is(.nt-clock, .nt-greet, .nt-tile span) {
+  color: #fff;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.55);
+}
+
+/* ── Customize ───────────────────────────────────────────────── */
+.nt-customize {
+  position: fixed;
+  right: 18px;
+  bottom: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  color: var(--ink-2);
+  font: 500 13px/1 var(--font);
+  backdrop-filter: blur(8px);
+  transition: color var(--t-fast), border-color var(--t-fast);
+}
+.nt-customize:hover {
+  color: var(--ink);
+  border-color: var(--accent-line, var(--accent));
+}
+.nt-custom {
+  width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 22px 22px 18px;
+}
+.nt-sub {
+  margin: 6px 0 10px;
+  color: var(--ink-3);
+  font: 600 12px/1.3 var(--font);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.nt-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.nt-swatch {
+  position: relative;
+  height: 58px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: flex-end;
+  padding: 8px 10px;
+  color: #fff;
+  font: 600 12.5px/1 var(--font);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+  cursor: pointer;
+  background: var(--surface-2) center / cover;
+  transition: transform var(--t-fast), box-shadow var(--t-fast), border-color var(--t-fast);
+}
+.nt-swatch:hover {
+  transform: translateY(-1px);
+  border-color: var(--line-2);
+}
+.nt-swatch.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.nt-swatch.bg-none {
+  color: var(--ink-2);
+  text-shadow: none;
+}
+.nt-sw-check {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #fff;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity var(--t-fast), transform var(--t-fast);
+}
+.nt-swatch.on .nt-sw-check {
+  opacity: 1;
+  transform: none;
+}
+.nt-swatch.bg-wave { background: radial-gradient(120% 70% at 30% 100%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 70%), #1b2230; }
+.nt-swatch.bg-dawn { background: linear-gradient(135deg, #b8704d, #a5507a); }
+.nt-swatch.bg-dusk { background: linear-gradient(135deg, #6a46c4, #8f2f4f); }
+.nt-swatch.bg-aurora { background: linear-gradient(135deg, #23926e, #1f7f95); }
+.nt-swatch.bg-sea { background: linear-gradient(180deg, #1b2a44, #2a6cc4); }
+.nt-swatch.bg-accent { background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--accent) 70%, #1b2230), #1b2230); }
+.nt-swatch.bg-forest { background: linear-gradient(135deg, #3f6212, #14532d); }
+.nt-swatch.bg-sakura { background: linear-gradient(135deg, #f0a6c8, #e8879a); }
+.nt-swatch.bg-ember { background: linear-gradient(160deg, #3b1408, #c2410c); }
+.nt-swatch.bg-nebula { background: radial-gradient(60% 70% at 25% 30%, #7c3aed, transparent 70%), radial-gradient(60% 70% at 80% 70%, #0284c7, transparent 70%), #1a1530; }
+.nt-swatch.bg-glacier { background: linear-gradient(180deg, #a5d8f0, #5a9bbf); }
+.nt-swatch.bg-graphite { background: linear-gradient(135deg, #4b5563, #1f2937); }
+.nt-swatch.bg-image {
+  background: repeating-linear-gradient(45deg, var(--surface-2) 0 8px, var(--surface-3) 8px 16px);
+  color: var(--ink-2);
+  text-shadow: none;
+}
+.nt-swatch.bg-image.has-pic {
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+.nt-sw-plus {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--ink);
+}
+.nt-dim {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -6px 0 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.nt-dim[hidden] {
+  display: none;
+}
+.nt-dim input[type='range'] {
+  flex: 1;
+  accent-color: var(--accent);
+}
+.nt-checks {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.nt-check {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.nt-check + .nt-check {
+  border-top: 1px solid var(--line);
+}
+.nt-custom .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.nt-theme-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Widgets ─────────────────────────────────────────────────── */
+.nt-np {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(460px, 100%);
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
+}
+.nt-np[hidden] {
+  display: none;
+}
+.nt-np.playing {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.nt-np-art {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background: var(--surface-3) center / cover no-repeat;
+  display: grid;
+  place-items: center;
+  color: var(--ink-3);
+}
+.nt-np-meta {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.nt-np-meta .t {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nt-np-meta .d {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nt-np-ctl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.nt-np-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: none;
+  color: var(--ink-2);
+}
+.nt-np-btn:hover {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+.nt-np-btn.main {
+  width: 38px;
+  height: 38px;
+  background: var(--accent);
+  color: #fff;
+}
+.nt-widgets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+.nt-widget {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+}
+.nt-widget h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font: 600 13px/1.3 var(--font);
+  color: var(--ink-2);
+}
+.nt-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nt-recent-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 13px;
+}
+.nt-recent-row span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nt-recent-row:hover {
+  background: var(--surface-3);
+}
+.nt-recent-row .fav {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  flex: none;
+}
+.nt-w-empty {
+  color: var(--ink-3);
+  font-size: 13px;
+  padding: 4px 6px;
+}
+.nt-notes {
+  width: 100%;
+  min-height: 120px;
+  resize: vertical;
+  border: 0 !important;
+  background: none !important;
+  padding: 2px !important;
+  font: 14px/1.5 var(--font) !important;
+  color: var(--ink);
+  outline: none;
+  box-shadow: none !important;
+}
+.nt-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface-3);
+}
+.nt-seg button {
+  border: 0;
+  background: none;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font: 500 12.5px/1 var(--font);
+  cursor: pointer;
+}
+.nt-seg button.on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.nt-name {
+  width: 150px;
+  height: 30px !important;
+}
+/* ── New tab: folders of shortcuts ───────────────────────────── */
+.nt-tile.merge {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--r-md);
+  transform: scale(1.04);
+}
+.nt-folder-fav {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 3px;
+  padding: 5px;
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.nt-folder-fav .fav {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 5px !important;
+  font-size: 9px !important;
+}
+dialog.nt-folder {
+  width: min(560px, calc(100vw - 32px));
+  padding: 20px;
+}
+.nt-folder-name {
+  width: 100%;
+  height: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+.nt-folder-name:hover,
+.nt-folder-name:focus {
+  border-color: var(--line-2);
+  background: var(--surface-2);
+}
+.nt-folder-grid {
+  margin: 14px 0 6px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.nt-folder .row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.nt-folder-hint {
+  flex: 1;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+@keyframes drift {
+  from {
+    transform: translateX(-3%);
+  }
+  to {
+    transform: translateX(3%);
+  }
+}
+@keyframes nt-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}

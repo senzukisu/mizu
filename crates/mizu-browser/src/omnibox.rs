@@ -7,37 +7,26 @@ use mizu_settings::Settings;
 use mizu_storage::Storage;
 use serde::Serialize;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct Suggestion {
     /// `navigate`, `search`, `history`, `bookmark`, `internal`, `tab` (switch to an open
-    /// tab, url `mizu-tab:<window>:<tab>`), `calc` (url `mizu-calc:<result>`)
+    /// tab, url `mizu-tab:<window>:<tab>`), `calc` (url `mizu-calc:<result>`), `command`
+    /// (url `mizu-cmd:<id>`, see [`crate::quick`]), `engine` (url `mizu-fill:<text to type>`)
     pub kind: &'static str,
     pub title: String,
     pub url: String,
     pub display: String,
+    /// Commands: their icon and the keys that do the same.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    pub icon: &'static str,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub keys: String,
 }
 
 const MAX: usize = 8;
 
-/// Address-bar quick actions after ">": (id, title, extra words incl. Russian).
-pub const QUICK_ACTIONS: &[(&str, &str, &str)] = &[
-    ("clear-site", "Clear cookies and data for this site", "очистить куки данные сайт cookies выйти storage"),
-    ("mute-all", "Mute all tabs", "звук выключить заглушить все mute sound"),
-    ("unmute-all", "Unmute all tabs", "звук включить все unmute sound"),
-    ("unload-others", "Unload other tabs", "выгрузить память остальные другие memory"),
-    ("close-others", "Close other tabs", "закрыть остальные другие вкладки"),
-    ("group-tab", "Add this tab to a new group", "группа группу вкладку group"),
-    ("private", "New private window", "приватное окно инкогнито incognito"),
-    ("bookmarks-bar", "Show or hide the bookmarks bar", "панель закладок закладки bar"),
-    ("find", "Find on page", "найти поиск странице search"),
-    ("settings", "Open settings", "настройки параметры preferences"),
-    ("history", "Open history", "история"),
-    ("downloads", "Open downloads", "загрузки скачанные"),
-    ("bookmarks", "Open bookmarks", "закладки"),
-    ("passwords", "Open passwords", "пароли логины"),
-    ("import", "Import from another browser", "импорт перенести chrome firefox edge"),
-    ("welcome", "Show the welcome tour", "знакомство приветствие тур welcome"),
-];
+/// Rows when commands are listed.
+const MAX_COMMANDS: usize = 12;
 
 /// Resolves `@keyword query` to an engine-specific search.
 pub fn keyword_search(settings: &Settings, input: &str) -> Option<(String, String)> {
@@ -61,6 +50,28 @@ pub fn resolve_input(settings: &Settings, input: &str) -> Option<String> {
     mizu_core::omnibox::resolve(input, &settings.search.active_engine().template)
 }
 
+fn scoped(storage: Option<&Storage>, scope: &str, q: &str, open_tabs: &[OpenTab]) -> Vec<Suggestion> {
+    let lower = q.to_lowercase();
+    let page = |kind, title: String, url: String| Suggestion {
+        kind,
+        title: if title.is_empty() { display_url(&url) } else { title },
+        display: display_url(&url),
+        url,
+        ..Suggestion::default()
+    };
+    match (scope, storage) {
+        ("%", _) => open_tabs
+            .iter()
+            .filter(|(_, _, title, url)| title.to_lowercase().contains(&lower) || display_url(url).to_lowercase().contains(&lower))
+            .take(MAX)
+            .map(|(w, t, title, url)| Suggestion { url: format!("mizu-tab:{w}:{t}"), ..page("tab", title.clone(), url.clone()) })
+            .collect(),
+        ("*", Some(s)) => s.search_bookmarks(q, MAX).unwrap_or_default().into_iter().filter_map(|b| Some(page("bookmark", b.title, b.url?))).collect(),
+        (_, Some(s)) => s.suggest_history(q, MAX).unwrap_or_default().into_iter().map(|h| page("history", h.title, h.url)).collect(),
+        _ => Vec::new(),
+    }
+}
+
 /// An open tab the address bar can switch to: (window, tab, title, url).
 pub type OpenTab = (u64, u64, String, String);
 
@@ -72,9 +83,37 @@ pub fn suggest(settings: &Settings, storage: Option<&Storage>, input: &str, open
     }
     let engine = settings.search.active_engine();
 
+    // Commands: "/mute", "> очистить куки". A "/" that names none is an ordinary search.
+    if let Some(q) = crate::quick::query(text) {
+        out = crate::quick::find(settings, q);
+        if !out.is_empty() {
+            out.truncate(MAX_COMMANDS);
+            return out;
+        }
+    }
+    // "@" lists the search engines; choosing one leaves its keyword in the box.
+    if text.starts_with('@') && !input.contains(char::is_whitespace) {
+        let q = text.to_lowercase();
+        out = settings
+            .search
+            .all_engines()
+            .into_iter()
+            .filter(|e| !e.keyword.is_empty() && (e.keyword.to_lowercase().starts_with(&q) || e.name.to_lowercase().starts_with(&q[1..])))
+            .map(|e| Suggestion { kind: "engine", title: e.name, url: format!("mizu-fill:{} ", e.keyword), display: e.keyword, ..Suggestion::default() })
+            .take(MAX_COMMANDS)
+            .collect();
+        if !out.is_empty() {
+            return out;
+        }
+    }
+    // One place only: "* text" bookmarks, "^ text" history, "% text" open tabs.
+    if let Some((scope, q)) = text.split_once(' ').filter(|(s, q)| matches!(*s, "*" | "^" | "%") && !q.trim().is_empty()) {
+        return scoped(storage, scope, q.trim(), open_tabs);
+    }
+
     // 1. What the user typed.
     if let Some((name, url)) = keyword_search(settings, text) {
-        out.push(Suggestion { kind: "search", title: format!("Search {name}"), display: text.to_owned(), url });
+        out.push(Suggestion { kind: "search", title: format!("Search {name}"), display: text.to_owned(), url, ..Suggestion::default() });
     } else {
         match classify(text) {
             Some(OmniboxAction::Navigate(url)) => out.push(Suggestion {
@@ -82,12 +121,14 @@ pub fn suggest(settings: &Settings, storage: Option<&Storage>, input: &str, open
                 title: display_url(&url),
                 display: url.clone(),
                 url,
+                ..Suggestion::default()
             }),
             Some(OmniboxAction::Search(q)) => out.push(Suggestion {
                 kind: "search",
                 title: q.clone(),
                 display: format!("Search {}", engine.name),
                 url: search_url(&engine.template, &q),
+                ..Suggestion::default()
             }),
             None => {}
         }
@@ -95,20 +136,12 @@ pub fn suggest(settings: &Settings, storage: Option<&Storage>, input: &str, open
 
     // 1b. Arithmetic and unit conversion: the answer, copied on Enter.
     if let Some(result) = mizu_core::calc::evaluate(text).or_else(|| mizu_core::calc::convert(text)) {
-        out.insert(0, Suggestion { kind: "calc", title: format!("= {result}"), display: text.to_owned(), url: format!("mizu-calc:{result}") });
+        out.insert(0, Suggestion { kind: "calc", title: format!("= {result}"), display: text.to_owned(), url: format!("mizu-calc:{result}"), ..Suggestion::default() });
     }
 
-    // 1c. Quick actions: "> mute", "> очистить куки"…
-    if let Some(q) = text.strip_prefix('>') {
-        let q = q.trim().to_lowercase();
-        let mut cmds: Vec<Suggestion> = QUICK_ACTIONS
-            .iter()
-            .filter(|(_, title, words)| q.is_empty() || q.split_whitespace().all(|w| title.to_lowercase().contains(w) || words.contains(w)))
-            .take(MAX)
-            .map(|(id, title, _)| Suggestion { kind: "command", title: (*title).to_owned(), display: "Quick action".into(), url: format!("mizu-cmd:{id}") })
-            .collect();
-        cmds.append(&mut out);
-        return cmds.into_iter().take(MAX).collect();
+    // 1c. A command said in plain words ("dark theme"), under what Enter would do anyway.
+    if let Some(cmd) = crate::quick::guess(settings, text) {
+        out.push(cmd);
     }
 
     // 2. Internal pages by name.
@@ -122,7 +155,7 @@ pub fn suggest(settings: &Settings, storage: Option<&Storage>, input: &str, open
                 break;
             }
             if title.to_lowercase().contains(&lower) || display_url(url).to_lowercase().contains(&lower) {
-                out.push(Suggestion { kind: "tab", title: if title.is_empty() { display_url(url) } else { title.clone() }, display: "Switch to this tab".into(), url: format!("mizu-tab:{w}:{t}") });
+                out.push(Suggestion { kind: "tab", title: if title.is_empty() { display_url(url) } else { title.clone() }, display: "Switch to this tab".into(), url: format!("mizu-tab:{w}:{t}"), ..Suggestion::default() });
                 n += 1;
             }
         }
@@ -137,6 +170,7 @@ pub fn suggest(settings: &Settings, storage: Option<&Storage>, input: &str, open
                 title: page.title().to_owned(),
                 display: page.url(),
                 url: page.url(),
+                ..Suggestion::default()
             });
         }
     }
@@ -146,12 +180,12 @@ pub fn suggest(settings: &Settings, storage: Option<&Storage>, input: &str, open
         if let Some(storage) = storage {
             for b in storage.search_bookmarks(text, 3).unwrap_or_default() {
                 if let Some(url) = b.url {
-                    out.push(Suggestion { kind: "bookmark", title: b.title, display: display_url(&url), url });
+                    out.push(Suggestion { kind: "bookmark", title: b.title, display: display_url(&url), url, ..Suggestion::default() });
                 }
             }
             for h in storage.suggest_history(text, MAX).unwrap_or_default() {
                 let title = if h.title.is_empty() { display_url(&h.url) } else { h.title };
-                out.push(Suggestion { kind: "history", title, display: display_url(&h.url), url: h.url });
+                out.push(Suggestion { kind: "history", title, display: display_url(&h.url), url: h.url, ..Suggestion::default() });
             }
         }
     }
@@ -196,9 +230,27 @@ mod tests {
         let s = suggest(&settings, None, "10 km in mi", &tabs);
         assert_eq!(s[0].url, "mizu-calc:6.2137 mi");
         let s = suggest(&settings, None, "> звук выключить", &tabs);
-        assert_eq!(s[0].url, "mizu-cmd:mute-all");
-        let s = suggest(&settings, None, ">", &tabs);
-        assert_eq!(s.len(), MAX, "a bare > lists actions");
+        assert_eq!(s[0].url, "mizu-cmd:mute");
+        let s = suggest(&settings, None, "/", &tabs);
+        assert_eq!(s.len(), MAX_COMMANDS, "a bare / lists commands");
+        let s = suggest(&settings, None, "/r/rust", &tabs);
+        assert_eq!(s[0].kind, "search", "not a command: search as before");
+        let s = suggest(&settings, None, "dark theme", &tabs);
+        assert_eq!((s[0].kind, s[1].kind), ("search", "command"), "Enter still searches");
+    }
+
+    #[test]
+    fn engines_and_scopes() {
+        let settings = Settings::default();
+        let tabs = vec![(1, 7, "Inbox — Mail".to_owned(), "https://mail.example.com/".to_owned())];
+        let s = suggest(&settings, None, "@", &tabs);
+        assert!(s.len() > 1 && s.iter().all(|x| x.kind == "engine" && x.url.starts_with("mizu-fill:@")));
+        let mut storage = Storage::in_memory().unwrap();
+        storage.record_visit("https://example.com/docs", "Example docs").unwrap();
+        let s = suggest(&settings, Some(&storage), "^ docs", &tabs);
+        assert!(s.len() == 1 && s[0].kind == "history");
+        let s = suggest(&settings, Some(&storage), "% inbox", &tabs);
+        assert!(s.len() == 1 && s[0].url == "mizu-tab:1:7");
     }
 
     #[test]
@@ -265,7 +317,7 @@ impl crate::app::App {
             if l == lower || w.suggestions.iter().chain(extra.iter()).any(|x| x.kind == "search" && x.title.to_lowercase() == l) {
                 continue;
             }
-            extra.push(Suggestion { kind: "suggest", url: search_url(&engine.template, &s), title: s, display: String::new() });
+            extra.push(Suggestion { kind: "suggest", url: search_url(&engine.template, &s), title: s, display: String::new(), ..Suggestion::default() });
             if extra.len() == 5 {
                 break;
             }

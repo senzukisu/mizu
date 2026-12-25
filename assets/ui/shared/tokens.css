@@ -21,7 +21,6 @@
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 45%, transparent);
 
-  --r-xs: 4px;
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
@@ -40,7 +39,6 @@
   --toolbar-h: 46px;
   --bookmarks-h: 32px;
   --ctl: 32px;
-  --gap: 6px;
   --fs-ui: 13px;
   --fs-sm: 12px;
 
@@ -56,7 +54,6 @@
   --toolbar-h: 40px;
   --bookmarks-h: 28px;
   --ctl: 28px;
-  --gap: 4px;
   --fs-ui: 12.5px;
 }
 
@@ -66,7 +63,6 @@
   --toolbar-h: 52px;
   --bookmarks-h: 34px;
   --ctl: 36px;
-  --gap: 8px;
   --fs-ui: 13.5px;
 }
 

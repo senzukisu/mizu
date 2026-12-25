@@ -6,6 +6,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod actions;
 mod app;
 mod commands;
 mod dialogs;
@@ -14,8 +15,10 @@ mod extensions;
 mod cleanup;
 mod external;
 mod media;
+mod picker;
 mod players;
 mod flyout;
+mod flyout_data;
 mod handler;
 mod hot;
 mod https;
@@ -23,6 +26,7 @@ mod internal;
 mod omnibox;
 mod passwords;
 mod queue;
+mod quick;
 mod scripts;
 mod session;
 mod session_cookies;
@@ -37,6 +41,7 @@ mod win;
 mod window;
 
 use mizu_core::paths::{ProfilePaths, logs_dir};
+use windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, LOAD_LIBRARY_SEARCH_USER_DIRS, SetDefaultDllDirectories};
 use windows::Win32::System::Ole::OleInitialize;
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, GetMessageW, MSG, TranslateMessage};
@@ -133,8 +138,10 @@ fn main() {
         std::process::exit(3);
     }
 
-    // SAFETY: process-wide initialisation before any window exists.
+    // SAFETY: process-wide initialisation before any window exists. The first call keeps
+    // libraries loaded later from coming out of Mizu's own or the current folder.
     unsafe {
+        let _ = SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_USER_DIRS);
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         if let Err(e) = OleInitialize(None) {
             win::fatal(&format!("Could not initialise COM: {e}"));

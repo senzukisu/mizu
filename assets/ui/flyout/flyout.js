@@ -14,6 +14,8 @@ const open = (url, disposition = 'new_tab') => {
 // Measure synchronously: the flyout window is hidden until it knows its size, and hidden
 // web views do not run requestAnimationFrame callbacks.
 function reportSize() {
+  // Translated text can be longer than the English it replaces.
+  i18n.now(root);
   // The popup's current size caps an inline-block root; content wider than that (the
   // suggestions list follows the address bar width) shows up in scrollWidth.
   // Layout sizes, not getBoundingClientRect: the opening animation scales the panel, and a
@@ -345,26 +347,48 @@ function renderMedia(d) {
 }
 
 // ── Shield ───────────────────────────────────────────────────
+const KIND_NAMES = { ads: 'Ads', analytics: 'Analytics', social: 'Social networks', other: 'Other' };
 function renderShield(d) {
-  const toggle = h('button', { class: `toggle${d.enabled ? ' on' : ''}`, title: d.enabled ? 'Turn off for this site' : 'Turn on for this site', disabled: !d.global });
+  const toggle = h('button', { class: `toggle${d.enabled ? ' on' : ''}`, role: 'switch', 'aria-checked': String(!!d.enabled), title: d.enabled ? 'Turn off for this site' : 'Turn on for this site', disabled: !d.global });
   toggle.addEventListener('click', () => {
     mizu.send('shield_toggle_site', { enabled: !d.enabled });
     close();
   });
-  const level = { off: 'Off', basic: 'Basic', balanced: 'Balanced', strict: 'Strict' }[d.tracking_prevention] || d.tracking_prevention;
-  const panel = h(
-    'div',
-    { class: 'panel' },
-    h('h2', null, icon(d.enabled ? 'shield-check' : 'shield-off', { size: 20 }), h('span', { class: 'grow', text: d.host || 'Mizu Shield' }), toggle),
-    d.global
-      ? h('div', { class: 'big' }, h('b', { text: String(d.blocked || 0) }), h('span', { class: 'muted', text: d.enabled ? 'ads and trackers blocked on this page' : 'Shield is off for this site' }))
-      : h('div', { class: 'big' }, h('span', { class: 'muted', text: 'Content blocking is turned off in Settings.' })),
-    h('div', { class: 'rows' }, h('div', { class: 'row' }, h('span', { class: 'k', text: 'Tracking prevention (engine)' }), h('span', { class: 'v', text: level })), ...(d.top || []).slice(0, 4).map(([host, n]) => h('div', { class: 'row' }, h('span', { class: 'k', text: host }), h('span', { class: 'v', text: String(n) })))),
-  );
+  const hosts = d.hosts || [];
+  const panel = h('div', { class: 'panel shp' },
+    h('h2', null, icon(d.enabled ? 'shield-check' : 'shield-off', { size: 20 }), h('span', { class: 'grow', translate: d.host ? 'no' : null, text: d.host || 'Mizu Shield' }), toggle),
+    h('div', { class: `shp-hero${d.enabled ? '' : ' off'}` },
+      d.enabled ? h('b', { text: String(d.blocked || 0) }) : icon('shield-off', { size: 28 }),
+      h('span', { text: !d.global ? 'Content blocking is turned off in Settings.' : d.enabled ? 'ads and trackers blocked on this page' : 'Shield is off for this site' })));
+
+  if (d.enabled && hosts.length) {
+    // What kind of things they were, then who they were.
+    const sums = { ads: 0, analytics: 0, social: 0, other: 0 };
+    for (const x of hosts) sums[x.kind] += x.count;
+    const kinds = Object.entries(sums).filter(([, n]) => n);
+    panel.append(
+      h('div', { class: 'shp-bar', 'aria-hidden': 'true' }, ...kinds.map(([k, n]) => h('i', { class: `kd-${k}`, style: { flexGrow: String(n) } }))),
+      h('div', { class: 'shp-legend' }, ...kinds.map(([k, n]) => h('span', null, h('i', { class: `kd-${k}` }), h('span', { text: KIND_NAMES[k] }), h('b', { text: String(n) })))));
+    const list = h('div', { class: 'rows shp-hosts' });
+    const draw = (all) => {
+      list.replaceChildren(...(all ? hosts : hosts.slice(0, 4)).map((x) => h('div', { class: 'row', translate: 'no' }, h('span', { class: 'k', title: x.host }, h('i', { class: `kd-${x.kind}` }), x.host), h('span', { class: 'v', text: String(x.count) }))));
+      if (!all && hosts.length > 4) {
+        list.append(h('button', { class: 'link fp-more', text: `Show all ${hosts.length}`, onclick: () => {
+          draw(true);
+          reportSize();
+        } }));
+      }
+    };
+    draw(false);
+    panel.append(list);
+  }
   if (/^https?:/.test(d.url || '')) panel.append(fingerprintReport(d));
-  const dash = h('button', { class: 'link', text: 'Shield dashboard' });
-  dash.addEventListener('click', () => open('mizu://shield/'));
-  panel.append(h('div', { class: 'footer' }, dash));
+  const foot = h('div', { class: 'footer shp-foot' });
+  if (d.enabled && /^https?:/.test(d.url || '')) {
+    foot.append(h('button', { class: 'btn', title: 'Point at an ad or a block on the page and hide it for good', onclick: () => mizu.send('block_element') }, icon('eye-off', { size: 15 }), h('span', { text: 'Hide an element' })));
+  }
+  foot.append(h('button', { class: 'btn', onclick: () => open('mizu://shield/') }, icon('gauge', { size: 15 }), h('span', { text: 'Statistics' })));
+  panel.append(foot);
   return panel;
 }
 
@@ -608,13 +632,10 @@ function renderBookmark(d) {
 }
 
 // ── Omnibox suggestions ──────────────────────────────────────
-const SUG_ICONS = {
-  suggest: 'search', navigate: 'globe', search: 'search', history: 'history', bookmark: 'star', internal: 'drop', tab: 'tabs', calc: 'sliders', command: 'sparkle' };
 function renderOmnibox(d) {
   const box = h('div', { class: 'omni', style: { width: `${Math.max(320, Math.round(d.width || 560)) - 12}px` } });
   (d.items || []).forEach((s, i) => {
-    const hint = s.kind === 'tab' || s.kind === 'calc';
-    const row = h('div', { class: `sug k-${s.kind}${i === d.selected ? ' sel' : ''}` }, icon(SUG_ICONS[s.kind] || 'globe'), h('span', { class: 't', text: s.title, translate: s.kind === 'internal' || s.kind === 'command' ? null : 'no' }), s.display && s.display !== s.title ? h('span', { class: 'd', text: s.kind === 'calc' ? `${s.display} · Enter to copy` : s.display, translate: hint && s.kind !== 'tab' ? 'no' : null }) : null);
+    const row = suggestionRow(s, i === d.selected);
     row.addEventListener('mousedown', (e) => e.preventDefault());
     row.addEventListener('click', () => mizu.send('omnibox_commit', { index: i }));
     box.append(row);

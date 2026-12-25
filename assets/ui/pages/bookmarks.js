@@ -3,6 +3,7 @@
 
 const main = document.getElementById('main');
 let all = [];
+let icons = {};
 // Folder to show: from the address (#2 = Other bookmarks), else the bookmarks bar.
 let folder = Number(location.hash.slice(1)) || 1;
 window.addEventListener('hashchange', () => {
@@ -22,7 +23,7 @@ const childrenOf = (id) => all.filter((b) => b.parent_id === id).sort((a, b) => 
 const byId = (id) => all.find((b) => b.id === id);
 
 async function reload() {
-  all = await mizu.request('bookmarks_get');
+  [all, icons] = await Promise.all([mizu.request('bookmarks_get'), mizu.request('site_icons').catch(() => ({}))]);
   if (!byId(folder)) folder = 1;
   render();
 }
@@ -99,7 +100,7 @@ function itemRow(b, index) {
   const edit = h('button', { class: 'icon-btn', title: 'Edit' }, icon('edit'));
   const del = h('button', { class: 'icon-btn', title: 'Delete' }, icon('trash'));
   const r = h('div', { class: 'list-row', draggable: 'true' },
-    isFolder ? h('div', { class: 'fav' }, icon('folder')) : letterAvatar(b.url, b.title),
+    isFolder ? h('div', { class: 'fav' }, icon('folder')) : siteIcon(b.url, b.title, icons[hostOf(b.url)]),
     h('div', { class: 'main', translate: 'no' }, h('div', { class: 't', text: b.title }), isFolder ? h('div', { class: 'u', text: `${childrenOf(b.id).length} items` }) : h('div', { class: 'u', text: b.url })),
     h('div', { class: 'acts' }, edit, del));
   r.addEventListener('dblclick', () => {
@@ -117,7 +118,19 @@ function itemRow(b, index) {
   edit.addEventListener('click', () => editDialog(b));
   del.addEventListener('click', () => {
     if (isFolder && childrenOf(b.id).length && !confirm(`Delete "${b.title}" and everything in it?`)) return;
-    mizu.request('bookmark_delete', { id: b.id }).then(reload);
+    const at = childrenOf(b.parent_id).findIndex((x) => x.id === b.id);
+    mizu.request('bookmark_delete', { id: b.id }).then(() => {
+      reload();
+      if (isFolder) return;
+      showToast('Bookmark deleted', {
+        label: 'Undo',
+        run: async () => {
+          const { id } = await mizu.request('bookmark_add', { parent: b.parent_id, title: b.title, url: b.url });
+          await mizu.request('bookmark_move', { id, parent: b.parent_id, index: at });
+          reload();
+        },
+      });
+    });
   });
   r.addEventListener('dragstart', (e) => {
     e.dataTransfer.setData('text/mizu-bookmark', String(b.id));

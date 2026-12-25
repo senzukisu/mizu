@@ -37,6 +37,8 @@ struct Inner {
     doc_script: RefCell<Option<String>>,
     /// Bumped on every `set_document_script` so late completions can be discarded.
     doc_script_gen: Cell<u64>,
+    /// Name of the property that marks a document as already scripted.
+    doc_mark: String,
     /// Registration of the current document script has completed.
     doc_script_ready: Cell<bool>,
     /// The page's document was created while the current script was still registering, so it
@@ -97,6 +99,7 @@ impl View {
                         key: config.key,
                         doc_script: RefCell::new(None),
                         doc_script_gen: Cell::new(0),
+                        doc_mark: format!("_{:016x}", std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), 0)),
                         doc_script_ready: Cell::new(true),
                         doc_script_missed: Cell::new(false),
                         base_script: RefCell::new(None),
@@ -214,6 +217,10 @@ impl View {
                                 kind != COREWEBVIEW2_NAVIGATION_KIND_NEW_DOCUMENT
                             })
                             .unwrap_or(false),
+                        has_body: args.RequestHeaders().is_ok_and(|hs| {
+                            let mut found = windows_core::BOOL(0);
+                            hs.Contains(&HSTRING::from("Content-Type"), &mut found).is_ok() && found.as_bool()
+                        }),
                     };
                     if h.on_navigation_starting(key, &req) == NavigationDecision::Cancel {
                         args.SetCancel(true)?;
@@ -277,6 +284,9 @@ impl View {
                 &mut token,
             )?;
 
+            // Counts documents: an icon that arrives after the next page has started is not its icon.
+            let document = Rc::new(Cell::new(0u32));
+            let started = document.clone();
             let h = handler.clone();
             let w = weak.clone();
             core.add_ContentLoading(
@@ -288,6 +298,7 @@ impl View {
                             inner.doc_script_missed.set(true);
                         }
                     }
+                    started.set(started.get().wrapping_add(1));
                     h.on_event(key, ViewEvent::ContentLoading);
                     Ok(())
                 })),
@@ -298,6 +309,8 @@ impl View {
             core.add_NavigationCompleted(
                 &NavigationCompletedEventHandler::create(Box::new(move |_, args| {
                     let Some(args) = args else { return Ok(()) };
+                    let mut navigation_id = 0u64;
+                    let _ = args.NavigationId(&mut navigation_id);
                     let mut web_error = COREWEBVIEW2_WEB_ERROR_STATUS_UNKNOWN;
                     let _ = args.WebErrorStatus(&mut web_error);
                     let mut http_status = 0;
@@ -307,6 +320,7 @@ impl View {
                     h.on_event(
                         key,
                         ViewEvent::NavigationCompleted {
+                            navigation_id,
                             success: get_bool(|b| args.IsSuccess(b)),
                             http_status,
                             web_error: web_error.0,
@@ -353,7 +367,7 @@ impl View {
             }
 
             let h = handler.clone();
-            let w = weak.clone();
+            let w = weak;
             core.add_WebResourceRequested(
                 &WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
                     let (Some(args), Some(inner)) = (args, w.upgrade()) else { return Ok(()) };
@@ -522,14 +536,26 @@ impl View {
                         let Some(s) = sender.and_then(|s| s.cast::<ICoreWebView2_15>().ok()) else {
                             return Ok(());
                         };
+                        // Without an address this is the engine's own globe, sent on every
+                        // navigation: not an icon of the site.
+                        if get_string(|p| s.FaviconUri(p)).is_empty() {
+                            h.on_event(key, ViewEvent::FaviconChanged { png: Vec::new() });
+                            return Ok(());
+                        }
                         let h = h.clone();
+                        let document = document.clone();
+                        let asked_by = document.get();
                         let _ = s.GetFavicon(
                             COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG,
                             &GetFaviconCompletedHandler::create(Box::new(move |hr, stream| {
+                                if document.get() != asked_by {
+                                    return Ok(());
+                                }
                                 let png = match (hr, stream) {
                                     (Ok(()), Some(stream)) => read_stream(&stream, 256 * 1024),
                                     _ => Vec::new(),
                                 };
+                                tracing::debug!(key, bytes = png.len(), "site icon");
                                 h.on_event(key, ViewEvent::FaviconChanged { png });
                                 Ok(())
                             })),
@@ -718,13 +744,6 @@ impl View {
         }
     }
 
-    pub fn navigate_to_string(&self, html: &str) {
-        // SAFETY: COM call on the UI thread.
-        unsafe {
-            let _ = self.inner.core.NavigateToString(&HSTRING::from(html));
-        }
-    }
-
     /// Clears local storage, IndexedDB, caches and service workers of one origin.
     pub fn clear_origin_storage(&self, origin: &str) {
         let origin = origin.replace(['\\', '"'], "");
@@ -735,6 +754,20 @@ impl View {
         unsafe {
             let _ = self.inner.core.CallDevToolsProtocolMethod(
                 &HSTRING::from("Storage.clearDataForOrigin"),
+                &HSTRING::from(params),
+                &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(()))),
+            );
+        }
+    }
+
+    /// Lets the engine darken a page that has no dark version of its own. Works at once.
+    pub fn set_auto_dark(&self, on: bool) {
+        // Without the parameter the engine goes back to its own setting.
+        let params = if on { r#"{"enabled":true}"# } else { "{}" };
+        // SAFETY: COM call on the UI thread.
+        unsafe {
+            let _ = self.inner.core.CallDevToolsProtocolMethod(
+                &HSTRING::from("Emulation.setAutoDarkModeOverride"),
                 &HSTRING::from(params),
                 &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(()))),
             );
@@ -891,18 +924,26 @@ impl View {
 
     /// Script that runs at creation of every following document (replaces the previous one).
     /// Used for per-navigation cosmetic filtering, scriptlets and userscripts.
-    pub fn set_document_script(&self, js: Option<String>) {
+    pub fn set_document_script(&self, script: Option<(String, String)>) {
         let generation = self.inner.doc_script_gen.get() + 1;
         self.inner.doc_script_gen.set(generation);
         self.inner.doc_script_missed.set(false);
-        self.inner.doc_script_ready.set(js.is_none());
+        self.inner.doc_script_ready.set(script.is_none());
         if let Some(old) = self.inner.doc_script.borrow_mut().take() {
             // SAFETY: COM call on the UI thread.
             unsafe {
                 let _ = self.inner.core.RemoveScriptToExecuteOnDocumentCreated(&HSTRING::from(old));
             }
         }
-        let Some(js) = js else { return };
+        let Some((origin, js)) = script else { return };
+        // A document can get the script twice: from two registrations around a redirect, or from
+        // the late run below. The unguessable mark (a page must not be able to set it first) stops that.
+        // After a redirect an older script may still arrive, so each runs only on its own origin.
+        let mark = &self.inner.doc_mark;
+        let origin = origin.replace(['\\', '"', '\n'], "");
+        let js = format!(
+            "if((window.top!==window||location.origin===\"{origin}\")&&!Object.prototype.hasOwnProperty.call(window,'{mark}')){{Object.defineProperty(window,'{mark}',{{value:1}});\n{js}\n}}"
+        );
         let weak = Rc::downgrade(&self.inner);
         let late = js.clone();
         let handler = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(move |hr, id| {
@@ -981,14 +1022,6 @@ impl View {
         }
     }
 
-    pub fn is_suspended(&self) -> bool {
-        match self.inner.core.cast::<ICoreWebView2_3>() {
-            // SAFETY: getter on the UI thread.
-            Ok(wv3) => get_bool(|b| unsafe { wv3.IsSuspended(b) }),
-            Err(_) => false,
-        }
-    }
-
     /// Hint the engine to trim memory of background views.
     pub fn set_low_memory(&self, low: bool) {
         if let Ok(wv19) = self.inner.core.cast::<ICoreWebView2_19>() {
@@ -1001,6 +1034,25 @@ impl View {
             unsafe {
                 let _ = wv19.SetMemoryUsageTargetLevel(level);
             }
+        }
+    }
+
+    /// A picture (PNG) of what the page shows right now; empty when it could not be taken.
+    pub fn capture(&self, done: impl FnOnce(Vec<u8>) + 'static) {
+        const LIMIT: usize = 128 * 1024 * 1024;
+        // SAFETY: COM calls on the UI thread; the stream lives until the handler has run.
+        unsafe {
+            let Some(stream) = windows::Win32::UI::Shell::SHCreateMemStream(None) else { return done(Vec::new()) };
+            let result = stream.clone();
+            let _ = self.inner.core.CapturePreview(
+                COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
+                &stream,
+                &CapturePreviewCompletedHandler::create(Box::new(move |hr| {
+                    let ready = hr.is_ok() && result.Seek(0, windows::Win32::System::Com::STREAM_SEEK_SET, None).is_ok();
+                    done(if ready { read_stream(&result, LIMIT) } else { Vec::new() });
+                    Ok(())
+                })),
+            );
         }
     }
 
@@ -1038,10 +1090,6 @@ impl View {
         unsafe {
             let _ = self.inner.controller.Close();
         }
-    }
-
-    pub fn is_closed(&self) -> bool {
-        self.inner.closed.get()
     }
 }
 

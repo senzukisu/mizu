@@ -7,6 +7,16 @@ const REPO = 'https://github.com/senzukisu/mizu';
 
 // Newest first. [icon, title, text, optional Mizu link]
 const RELEASES = [
+  { v: '0.4.4', name: 'Deep Water', items: [
+    ['sparkle', 'Quick commands', 'Type / in the address bar or on the new tab: dark theme, mute every tab, save a picture of the page and about forty more.'],
+    ['eye-off', 'Hide what annoys you', 'Click the shield, choose Hide an element and click it on the page. It stays hidden on that site.'],
+    ['shield-check', 'Shield shows its work', 'See what was blocked on this page and what it was: ads, analytics or social networks.', 'mizu://shield/'],
+    ['external', 'Clean links', 'Links lose utm_source, gclid and other tracking parameters before they open.', 'mizu://settings/#shield'],
+    ['moon', 'Dark pages', 'A site has no dark theme? Type /darksite and Mizu darkens it, every time you open it.'],
+    ['window', 'A new start page', 'Suggestions as you type, real site icons, sites you open often, and Undo when you remove a tile.', 'mizu://newtab/'],
+    ['sliders', 'New experiments', 'Softer pictures at night, less motion, copying where sites forbid it, and YouTube without Shorts.', 'mizu://settings/#labs'],
+    ['lock', 'Safer inside', 'Stricter rules for userscripts, updates, extensions and private windows.'],
+  ] },
   { v: '0.4.3', name: 'Deep Water', items: [
     ['sparkle', 'Mizu is now by Kagi Studio', 'The studio behind Mizu has a new name. Nothing else changes: same browser, same updates, same promise of no telemetry.', 'mizu://about/'],
     ['folder', 'Your data moved with it', 'Your browser data now lives in the Kagi Studio folder. Passwords, sign-ins and settings came along by themselves.'],

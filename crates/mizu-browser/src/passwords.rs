@@ -69,15 +69,14 @@ if(user&&U)setv(user,U);if(pw){{setv(pw,P);pw.focus();}}else if(user)user.focus(
 }
 
 /// Handles `{"mizu_pw": …}` from web content: verify the token, then offer to save.
-pub fn on_capture(app: &mut App, key: ViewKey, value: &Value) {
+/// `source` is the page that sent the message, as the engine reports it: the login belongs to
+/// that site, whatever address the tab is on its way to.
+pub fn on_capture(app: &mut App, key: ViewKey, source: &str, value: &Value) {
     let Some(raw) = value.get("mizu_pw") else { return };
     let token = raw["token"].as_str().unwrap_or_default();
     let username = raw["username"].as_str().unwrap_or_default().trim().to_owned();
     let password = raw["password"].as_str().unwrap_or_default().to_owned();
-    let (valid, top) = hot::with(|h| {
-        (h.pw_tokens.get(&key).is_some_and(|t| t == token), h.top_urls.get(&key).cloned().unwrap_or_default())
-    })
-    .unwrap_or_default();
+    let valid = hot::with(|h| h.pw_tokens.get(&key).is_some_and(|t| t == token)).unwrap_or_default();
     if !valid || password.is_empty() || password.len() > 4096 || username.len() > 512 {
         return;
     }
@@ -85,7 +84,7 @@ pub fn on_capture(app: &mut App, key: ViewKey, value: &Value) {
     if app.window(window).is_none_or(|w| w.private) {
         return;
     }
-    let Some(origin) = mizu_core::omnibox::origin_of(&top) else { return };
+    let Some(origin) = mizu_core::omnibox::origin_of(source) else { return };
     if app.storage.is_never_save(&origin).unwrap_or(false) {
         return;
     }

@@ -169,7 +169,7 @@ impl View {
         let handler = ProfileAddBrowserExtensionCompletedHandler::create(Box::new(move |hr, ext| {
             done(match (hr, ext) {
                 (Ok(()), Some(ext)) => Ok(ext_info(&ext)),
-                (Err(e), _) => Err(e.message().to_string()),
+                (Err(e), _) => Err(e.message()),
                 _ => Err("unknown error".into()),
             });
             Ok(())

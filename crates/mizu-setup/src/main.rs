@@ -15,14 +15,17 @@
 mod setup;
 mod ui;
 
+use windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, LOAD_LIBRARY_SEARCH_USER_DIRS, SetDefaultDllDirectories};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::UI::Controls::*;
 use windows_core::{HSTRING, PCWSTR};
 
 fn main() {
-    // SAFETY: COM for shell links, dialogs and WebView2 on this (UI) thread.
+    // SAFETY: COM for shell links, dialogs and WebView2 on this (UI) thread; the first call
+    // keeps libraries loaded later from coming out of the installer's own folder.
     unsafe {
+        let _ = SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_USER_DIRS);
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
     }
     let args: Vec<String> = std::env::args().skip(1).collect();

@@ -52,6 +52,7 @@ impl Storage {
         if !(url.starts_with("https://") || url.starts_with("http://")) {
             return Ok(());
         }
+        let url = &*without_login(url);
         let now = now_ms();
         let tx = self.conn_mut().transaction()?;
         tx.execute(
@@ -79,7 +80,7 @@ impl Storage {
         }
         self.conn().execute(
             "UPDATE history_urls SET title = ?2 WHERE url = ?1",
-            params![url, title],
+            params![without_login(url), title],
         )?;
         Ok(())
     }
@@ -132,6 +133,22 @@ impl Storage {
         Ok(())
     }
 
+    /// Deletes every page of one site (with or without "www."). Returns how many there were.
+    pub fn delete_history_of(&mut self, host: &str) -> Result<usize> {
+        let host = host.strip_prefix("www.").unwrap_or(host);
+        let tx = self.conn_mut().transaction()?;
+        let ids: Vec<i64> = {
+            let mut stmt = tx.prepare("SELECT id, url FROM history_urls WHERE url LIKE ?1 ESCAPE '\\'")?;
+            let rows = stmt.query_map([like_pattern(host)], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?.into_iter().filter(|(_, u)| url_host(u) == Some(host)).map(|(id, _)| id).collect()
+        };
+        for id in &ids {
+            tx.execute("DELETE FROM history_urls WHERE id = ?1", [id])?;
+        }
+        tx.commit()?;
+        Ok(ids.len())
+    }
+
     /// Deletes visits in the range and any URL left without visits.
     pub fn clear_history(&mut self, range: TimeRange) -> Result<usize> {
         let since = range.since(now_ms());
@@ -170,6 +187,16 @@ impl Storage {
                 row_to_entry,
             )
             .optional()?)
+    }
+}
+
+/// The address without `user:password@`.
+fn without_login(url: &str) -> std::borrow::Cow<'_, str> {
+    let start = url.find("://").map_or(0, |i| i + 3);
+    let end = url[start..].find(['/', '?', '#']).map_or(url.len(), |i| start + i);
+    match url[start..end].rfind('@') {
+        Some(at) => format!("{}{}", &url[..start], &url[start + at + 1..]).into(),
+        None => url.into(),
     }
 }
 
@@ -242,5 +269,22 @@ mod tests {
         assert_eq!(s.search_history("", 10).unwrap().len(), 1);
         s.clear_history(TimeRange::LastHour).unwrap();
         assert!(s.search_history("", 10).unwrap().is_empty());
+    }
+
+    #[test]
+    fn keeps_no_passwords_from_addresses() {
+        assert_eq!(without_login("https://me:secret@a.example/x@y"), "https://a.example/x@y");
+        assert_eq!(without_login("https://a.example/@me"), "https://a.example/@me");
+        assert_eq!(without_login("https://a.example?m=a@b"), "https://a.example?m=a@b");
+    }
+
+    #[test]
+    fn deletes_one_site_only() {
+        let mut s = Storage::in_memory().unwrap();
+        for u in ["https://www.a.example/1", "https://a.example/2", "https://b.example/?u=a.example", "https://a.example.org/"] {
+            s.record_visit(u, "").unwrap();
+        }
+        assert_eq!(s.delete_history_of("a.example").unwrap(), 2);
+        assert_eq!(s.history_page("", 10, 0).unwrap().len(), 2);
     }
 }

@@ -14,6 +14,11 @@ fn main() {
         None => std::fs::write(out.join("payload.bin"), b"").expect("write empty payload"),
     }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        // System libraries come from System32 only: a DLL planted next to the program (say, in
+        // Downloads) is never loaded.
+        if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+            println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+        }
         embed_resource::compile("resources/setup.rc", embed_resource::NONE)
             .manifest_optional()
             .expect("compile installer resources");

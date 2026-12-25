@@ -200,6 +200,8 @@ pub struct AppearanceSettings {
     pub zoom_percent: u32,
     /// Zoom chosen per site (host → percent); sites at the default zoom are absent.
     pub site_zoom: std::collections::BTreeMap<String, u32>,
+    /// Sites the engine darkens in the dark theme, as hosts without "www.".
+    pub dark_sites: Vec<String>,
     /// Page context menus drawn by Mizu (off: the engine's own menu).
     pub mizu_page_menu: bool,
     /// "top" (tab strip) or "side" (vertical tabs in a sidebar).
@@ -248,6 +250,7 @@ impl Default for AppearanceSettings {
             show_home_button: false,
             zoom_percent: 100,
             site_zoom: std::collections::BTreeMap::new(),
+            dark_sites: Vec::new(),
             mizu_page_menu: true,
             tab_layout: "top".into(),
             sidebar_collapsed: false,
@@ -392,6 +395,8 @@ pub struct PrivacySettings {
     pub external_apps: Vec<ExternalAppRule>,
     /// Send the Global Privacy Control signal (`Sec-GPC: 1`).
     pub global_privacy_control: bool,
+    /// Open links without tracking parameters (`utm_source`, `gclid` …).
+    pub strip_tracking: bool,
     /// Try `https://` before loading an `http://` page.
     pub https_first: bool,
     /// Sites the user chose to open over HTTP (HTTPS-First leaves them alone).
@@ -400,8 +405,7 @@ pub struct PrivacySettings {
     pub fingerprinting: String,
     /// Sites where fingerprinting defence is off.
     pub fingerprint_exceptions: Vec<String>,
-    /// Let the engine offer to save passwords. Off by default: Mizu has no password
-    /// manager UI yet, and stored passwords would be invisible to the user.
+    /// Let the engine offer to save passwords. Off by default: Mizu Passwords does this.
     pub engine_password_saving: bool,
     pub engine_autofill: bool,
     /// Mizu Passwords: offer to save logins and fill them from the address bar.
@@ -422,6 +426,7 @@ impl Default for PrivacySettings {
             cookie_cleanup_days: 0,
             keep_signed_in: Vec::new(),
             global_privacy_control: true,
+            strip_tracking: true,
             https_first: true,
             http_allowed: Vec::new(),
             fingerprinting: "standard".into(),
@@ -630,6 +635,14 @@ pub struct LabsSettings {
     pub double_click_closes_tab: bool,
     /// The mouse wheel over the tab strip switches tabs.
     pub wheel_switches_tabs: bool,
+    /// Pictures and video a little darker while the theme is dark.
+    pub dim_pictures: bool,
+    /// Websites are asked for less animation. Requires restart.
+    pub less_motion: bool,
+    /// Selecting, copying and right-clicking work where a site switches them off.
+    pub unlock_copy: bool,
+    /// YouTube without Shorts.
+    pub hide_shorts: bool,
 }
 
 /// A site that may open links of one scheme in its application without asking.

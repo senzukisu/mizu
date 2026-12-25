@@ -104,7 +104,7 @@ impl Storage {
     }
 
     pub fn count_logins_for_origin(&self, origin: &str) -> Result<i64> {
-        Ok(self.conn().query_row("SELECT COUNT(*) FROM logins WHERE origin = ?1", [origin], |r| r.get(0))?)
+        Ok(self.conn().prepare_cached("SELECT COUNT(*) FROM logins WHERE origin = ?1")?.query_row([origin], |r| r.get(0))?)
     }
 
     pub fn touch_login(&self, id: i64) -> Result<()> {
@@ -115,10 +115,6 @@ impl Storage {
     pub fn delete_login(&self, id: i64) -> Result<()> {
         self.conn().execute("DELETE FROM logins WHERE id = ?1", [id])?;
         Ok(())
-    }
-
-    pub fn clear_logins(&self) -> Result<usize> {
-        Ok(self.conn().execute("DELETE FROM logins", [])?)
     }
 
     /// Sites where the user chose "Never save".

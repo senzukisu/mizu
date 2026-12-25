@@ -131,12 +131,6 @@ impl Storage {
     pub(crate) fn conn_mut(&mut self) -> &mut Connection {
         &mut self.conn
     }
-
-    /// Reclaims space after large deletions.
-    pub fn vacuum(&self) -> Result<()> {
-        self.conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE); VACUUM;")?;
-        Ok(())
-    }
 }
 
 fn configure(conn: &Connection) -> Result<()> {

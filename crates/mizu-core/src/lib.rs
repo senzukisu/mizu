@@ -8,6 +8,7 @@ pub mod ids;
 pub mod internal;
 pub mod omnibox;
 pub mod paths;
+pub mod tracking;
 
 pub const APP_NAME: &str = "Mizu";
 pub const VENDOR: &str = "Kagi Studio";

@@ -432,16 +432,88 @@ button {
 }
 
 /* Shield */
-.big {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 2px 4px 12px;
+.shp {
+  width: 348px;
 }
-.big b {
-  font: 600 34px/1 var(--font-display);
+.shp-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 4px 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, var(--surface-2)), var(--surface-2));
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+.shp-hero.off {
+  background: var(--surface-2);
+}
+.shp-hero b {
+  font: 600 36px/1 var(--font-display);
   color: var(--accent);
   font-variant-numeric: tabular-nums;
+}
+.shp-hero svg.icon {
+  color: var(--ink-3);
+}
+.kd-ads { --kd: #e5736b; }
+.kd-analytics { --kd: #4c9be8; }
+.kd-social { --kd: #a583e8; }
+.kd-other { --kd: #8a99a8; }
+.shp-bar {
+  display: flex;
+  gap: 3px;
+  height: 8px;
+  margin: 0 6px 8px;
+}
+.shp-bar i {
+  flex: 1 1 0;
+  min-width: 6px;
+  border-radius: 4px;
+  background: var(--kd);
+}
+.shp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 6px 12px;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.shp-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.shp-legend i,
+.shp-hosts .k i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--kd);
+}
+.shp-legend b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.shp-hosts {
+  max-height: 230px;
+  overflow-y: auto;
+}
+.shp-hosts .k i {
+  margin-right: 9px;
+}
+.shp-foot {
+  gap: 8px;
+}
+.shp-foot .btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
 }
 .toggle {
   width: 38px;
@@ -535,6 +607,27 @@ button {
 }
 .sug .d::before {
   content: "— ";
+}
+.sug.k-command .d,
+.sug.k-engine .d {
+  text-align: right;
+  font-family: var(--font-mono);
+  color: var(--ink-3);
+}
+.sug.k-command .d::before,
+.sug.k-engine .d::before {
+  content: none;
+}
+.sug.sel svg.icon {
+  color: var(--accent);
+}
+.sug kbd {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  color: var(--ink-3);
+  font: 500 11px/1.5 var(--font);
 }
 
 /* Permission prompt */
@@ -1046,10 +1139,6 @@ button {
   display: flex;
   gap: 8px;
   padding: 0 2px;
-}
-
-.sug.k-command .d {
-  color: var(--accent);
 }
 
 /* ── Space menu ───────────────────────────────────────────── */

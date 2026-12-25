@@ -4,6 +4,8 @@ use mizu_core::ids::DownloadId;
 use mizu_engine::{Download, DownloadInfo, DownloadStatus};
 use mizu_storage::{DownloadState, Storage};
 use serde_json::{Value, json};
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -32,6 +34,8 @@ pub struct Downloads {
     pub dirty: bool,
     /// A state change that must reach the UI without throttling.
     pub urgent: bool,
+    /// When each finished file was last looked for, and whether it was there.
+    seen: RefCell<HashMap<u64, (Instant, bool)>>,
 }
 
 fn map_state(s: DownloadStatus) -> DownloadState {
@@ -71,11 +75,17 @@ pub fn default_dir() -> PathBuf {
     std::env::var_os("USERPROFILE").map(|h| Path::new(&h).join("Downloads")).unwrap_or_else(std::env::temp_dir)
 }
 
+/// Characters that draw nothing or turn the text around them: `photo<U+202E>gpj.exe` would look
+/// like a picture.
+const fn is_invisible(c: char) -> bool {
+    matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}' | '\u{061c}')
+}
+
 /// Picks a non-existing path in `dir` for `file_name` ("name (1).ext", "name (2).ext", …).
 pub fn unique_path(dir: &Path, file_name: &str) -> PathBuf {
     let clean: String = file_name
         .chars()
-        .map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c })
+        .map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() || is_invisible(c) { '_' } else { c })
         .collect();
     let clean = if clean.trim().is_empty() { "download".to_owned() } else { clean };
     let candidate = dir.join(&clean);
@@ -115,7 +125,7 @@ impl Downloads {
                 started: r.started_at,
             })
             .collect();
-        Self { items, dirty: true, urgent: true }
+        Self { items, dirty: true, urgent: true, ..Self::default() }
     }
 
     pub fn start(&mut self, op: Download, private: bool, storage: Option<&Storage>) -> DownloadId {
@@ -216,6 +226,7 @@ impl Downloads {
                 .filter(|i| include_private || !i.private)
                 .map(|i| {
                     let file = Path::new(&i.path).file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+                    let on_disk = i.state == DownloadState::Completed && self.on_disk(i);
                     let eta = if i.speed > 1.0 && i.total > 0 { ((i.total - i.received) as f64 / i.speed).round() } else { -1.0 };
                     json!({
                         "id": i.id.0,
@@ -230,7 +241,7 @@ impl Downloads {
                         "eta": eta,
                         "can_resume": i.can_resume,
                         "live": i.op.is_some(),
-                        "exists": i.state == DownloadState::Completed && Path::new(&i.path).exists(),
+                        "exists": on_disk,
                         "viewable": crate::internal::viewable_file_url(&i.path).is_some(),
                         "private": i.private,
                         "started": i.started,
@@ -238,6 +249,21 @@ impl Downloads {
                 })
                 .collect(),
         )
+    }
+
+    /// Whether the finished file is still there. Asked for every row on every progress update,
+    /// so the answer is kept for a few seconds (the file may be on a slow or sleeping disk).
+    fn on_disk(&self, item: &DownloadItem) -> bool {
+        const FRESH: std::time::Duration = std::time::Duration::from_secs(5);
+        let mut seen = self.seen.borrow_mut();
+        match seen.get(&item.id.0) {
+            Some((at, there)) if at.elapsed() < FRESH => *there,
+            _ => {
+                let there = Path::new(&item.path).exists();
+                seen.insert(item.id.0, (Instant::now(), there));
+                there
+            }
+        }
     }
 
     /// (active downloads, overall progress 0..1 or -1 if unknown)
@@ -263,6 +289,7 @@ mod tests {
         let p2 = unique_path(&dir, "a.txt");
         assert_eq!(p2.file_name().unwrap(), "a (1).txt");
         assert_eq!(unique_path(&dir, "bad:name?.zip").file_name().unwrap(), "bad_name_.zip");
+        assert_eq!(unique_path(&dir, "photo\u{202e}gpj.exe").file_name().unwrap(), "photo_gpj.exe");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

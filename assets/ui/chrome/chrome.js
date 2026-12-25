@@ -177,8 +177,7 @@ function favNode(t) {
   if (t.internal) return icon('drop');
   const data = favicons.get(t.id);
   if (data) return h('img', { src: data, alt: '' });
-  const letter = (hostOf(t.url) || t.title || '?').charAt(0).toUpperCase();
-  return t.url.startsWith('http') ? h('div', { class: 'letter', text: letter }) : icon('globe');
+  return t.url.startsWith('http') ? h('div', { class: 'letter', text: siteLetter(t.url, t.title) }) : icon('globe');
 }
 
 // Tabs are built once and then updated in place. Rebuilding children on every update
@@ -769,8 +768,10 @@ els.address.addEventListener('keydown', (e) => {
       mizu.send('navigate', { input: text });
     }
     editing = false;
+    // A search engine's keyword goes into the box: keep typing there.
+    const fill = suggestions[selected]?.kind === 'engine';
     suggestions = [];
-    els.address.blur();
+    if (!fill) els.address.blur();
     return;
   }
   if (e.key === 'Escape') {
@@ -790,6 +791,15 @@ els.address.addEventListener('keydown', (e) => {
 // ── Rendering ───────────────────────────────────────────────
 const SITE_ICONS = { secure: 'lock', insecure: 'warning', internal: 'drop', file: 'file', other: 'globe' };
 let lastSite = '';
+let starOn = null;
+// The page is drawn in English and translated afterwards: write a label only when it changes,
+// or every state update would translate it again.
+function label(el, text, attr = 'title') {
+  const seen = (el._labels ||= {});
+  if (seen[attr] === text) return;
+  seen[attr] = text;
+  el.setAttribute(attr, text);
+}
 // The loading bar follows the page's real stages (request sent → response → document ready →
 // loaded) and creeps towards the next stage meanwhile, so a slow server looks slow and a fast
 // page finishes at once.
@@ -856,20 +866,22 @@ function renderNav() {
   }
 
   els.star.hidden = state.private || !nav.url || nav.security === 'internal';
-  els.star.classList.toggle('on', !!nav.bookmarked);
-  els.star.replaceChildren(icon(nav.bookmarked ? 'star-filled' : 'star'));
+  if (els.star.classList.toggle('on', !!nav.bookmarked) !== starOn) {
+    starOn = !!nav.bookmarked;
+    els.star.replaceChildren(icon(starOn ? 'star-filled' : 'star'));
+  }
 
   const install = $('ext-install');
   install.hidden = !nav.store_extension;
   pwBtn.hidden = !(nav.logins > 0);
-  pwBtn.title = nav.logins > 1 ? `${nav.logins} saved passwords for this site` : 'Saved password for this site';
+  label(pwBtn, nav.logins > 1 ? `${nav.logins} saved passwords for this site` : 'Saved password for this site');
 
   const web = nav.security === 'secure' || nav.security === 'insecure';
   els.shield.hidden = !web;
   els.shield.classList.toggle('active', !!nav.shield);
   els.shield.classList.toggle('off', !nav.shield);
   els.shieldCount.textContent = nav.shield && nav.blocked ? String(nav.blocked > 999 ? '999+' : nav.blocked) : '';
-  els.shield.title = nav.shield ? `Mizu Shield: ${nav.blocked || 0} blocked on this page` : 'Mizu Shield is off for this site';
+  label(els.shield, nav.shield ? `Mizu Shield: ${nav.blocked || 0} blocked on this page` : 'Mizu Shield is off for this site');
 
   const zb = $('zoom-badge');
   zb.hidden = !nav.zoom || nav.zoom === (nav.zoom_default || 100);
@@ -878,7 +890,7 @@ function renderNav() {
   drawProgress(nav);
 
   if (document.activeElement !== els.address) showUrl();
-  els.address.placeholder = `Search ${settings?._engine || 'the web'} or enter address`;
+  label(els.address, `Search ${settings?._engine || 'the web'} or enter address`, 'placeholder');
 }
 
 const updateBtn = $('update-btn');
@@ -913,7 +925,7 @@ function renderMedia() {
   const m = state.media || {};
   mediaBtn.hidden = !m.on || !m.count || settings?.appearance?.toolbar_media === false;
   mediaBtn.classList.toggle('playing', !!m.playing);
-  mediaBtn.title = m.playing ? 'Music and video: playing' : 'Music and video';
+  label(mediaBtn, m.playing ? 'Music and video: playing' : 'Music and video');
 }
 
 function renderDownloads() {
@@ -1105,6 +1117,16 @@ mizu.on('focus_content', () => {
   editing = false;
   els.address.blur();
   showUrl();
+});
+mizu.on('fill_address', (m) => {
+  if (SIDEBAR) return;
+  els.address.focus();
+  clearTimeout(blurTimer);
+  editing = true;
+  selected = 0;
+  els.address.value = m.text;
+  requestAnimationFrame(() => els.address.setSelectionRange(m.text.length, m.text.length));
+  mizu.send('omnibox_input', { text: m.text });
 });
 mizu.on('copy_text', (m) => {
   if (SIDEBAR) return;

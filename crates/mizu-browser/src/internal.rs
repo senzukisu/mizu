@@ -101,7 +101,8 @@ pub fn handle_data(app: &mut App, window: WindowId, key: ViewKey, cmd: Command) 
                 || old.labs.force_dark_pages != app.settings.labs.force_dark_pages
                 || (app.settings.labs.force_dark_pages && crate::theme::is_dark(&old) != crate::theme::is_dark(&app.settings))
                 || old.labs.overlay_scrollbars != app.settings.labs.overlay_scrollbars
-                || old.labs.parallel_downloads != app.settings.labs.parallel_downloads;
+                || old.labs.parallel_downloads != app.settings.labs.parallel_downloads
+                || old.labs.less_motion != app.settings.labs.less_motion;
             app.persist_settings();
             app.apply_settings_to_surfaces();
             if old.appearance.zoom_percent != app.settings.appearance.zoom_percent {
@@ -152,6 +153,11 @@ pub fn handle_data(app: &mut App, window: WindowId, key: ViewKey, cmd: Command) 
             app.storage.delete_history_entry(id).map_err(storage_err)?;
             ok()
         }
+        Command::HistoryDeleteSite { host } => {
+            let n = app.storage.delete_history_of(&host).map_err(storage_err)?;
+            data(json!({ "removed": n }))
+        }
+        Command::SiteIcons => data(app.storage.site_icons().map_err(storage_err)?),
         Command::HistoryClear { range: r } => {
             let n = app.storage.clear_history(range(&r)).map_err(storage_err)?;
             data(json!({ "removed": n }))
@@ -182,7 +188,33 @@ pub fn handle_data(app: &mut App, window: WindowId, key: ViewKey, cmd: Command) 
             mark_all_dirty(app);
             ok()
         }
-        Command::ShortcutAdd { title, url, folder } => data(app.storage.add_shortcut_in(folder, &title, &url).map_err(storage_err)?),
+        Command::ShortcutAdd { title, url, folder } => {
+            let id = app.storage.add_shortcut_in(folder, &title, &url).map_err(storage_err)?;
+            // The site may be open right now: its icon is already known then.
+            let host = mizu_storage::url_host(&url);
+            let icon = app
+                .windows
+                .iter()
+                .filter(|w| !w.private && host.is_some())
+                .flat_map(|w| w.strip.tabs().iter().filter_map(|t| Some((mizu_storage::url_host(&t.url), w.tabs.get(&t.id)?.favicon.clone()?))))
+                .find_map(|(h, icon)| (h == host).then_some(icon));
+            if let Some(icon) = icon {
+                let _ = app.storage.set_site_icon(&url, &icon);
+            }
+            data(id)
+        }
+        Command::NewtabFrequent => {
+            let sites = if app.window(window).is_some_and(|w| w.private) { Vec::new() } else { app.storage.frequent_sites(8).unwrap_or_default() };
+            data(sites.into_iter().map(|(title, url)| json!({ "title": title, "url": url })).collect::<Vec<_>>())
+        }
+        Command::NewtabSuggest { text } => {
+            let private = app.window(window).is_some_and(|w| w.private);
+            data(crate::omnibox::suggest(&app.settings, app.storage_for(private), &text, &crate::actions::open_tabs(app, window)))
+        }
+        Command::NewtabCommit { url } => {
+            crate::actions::commit(app, window, key, &url);
+            ok()
+        }
         Command::ShortcutFolder { id, onto, title } => {
             let title: String = title.trim().chars().take(40).collect();
             data(app.storage.make_shortcut_folder(id, onto, if title.is_empty() { "Folder" } else { &title }).map_err(storage_err)?)
@@ -308,6 +340,8 @@ pub fn handle_data(app: &mut App, window: WindowId, key: ViewKey, cmd: Command) 
                 "shield_global": app.settings.privacy.content_blocking,
                 "third_party_blocked": app.settings.privacy.block_third_party_cookies,
                 "keep_signed_in": app.settings.privacy.keep_signed_in.iter().any(|h| h == &host),
+                "dark": app.settings.appearance.dark_sites.contains(&host),
+                "dark_theme": crate::theme::is_dark(&app.settings),
                 "cleanup_days": app.settings.privacy.cookie_cleanup_days,
                 "last_visit": last,
                 "visits": count,
@@ -376,6 +410,10 @@ pub fn handle_data(app: &mut App, window: WindowId, key: ViewKey, cmd: Command) 
                 list.sort();
             }
             app.persist_settings();
+            ok()
+        }
+        Command::SiteDark { host, on } => {
+            app.set_dark_site(&crate::shield::normalize_host(&host), on);
             ok()
         }
         Command::SiteForget { host } => {
@@ -469,6 +507,11 @@ pub fn handle_data(app: &mut App, window: WindowId, key: ViewKey, cmd: Command) 
                 "session": stats.session_blocked,
                 "lifetime": stats.lifetime_blocked,
                 "top": stats.top_trackers(15),
+                "kinds": mizu_privacy::category::totals(stats.by_tracker.iter().map(|(h, n)| (h, *n))),
+                "strip_tracking": app.settings.privacy.strip_tracking,
+                "fingerprinting": app.settings.privacy.fingerprinting,
+                "third_party_cookies": app.settings.privacy.block_third_party_cookies,
+                "my_rules": app.settings.privacy.custom_rules.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('!')).count(),
                 "sites": stats.top_sites(15),
                 "days": days,
                 "month": days.iter().map(|d| d.1).sum::<u64>(),
@@ -581,14 +624,20 @@ pub fn handle_data(app: &mut App, window: WindowId, key: ViewKey, cmd: Command) 
             ok()
         }
         Command::ImportSources => {
-            let list: Vec<Value> = mizu_storage::import::detect()
-                .into_iter()
-                .map(|s| {
-                    let counts = mizu_storage::import::read(&s).counts();
-                    json!({ "id": s.id, "browser": s.browser, "profile": s.profile, "kind": s.kind, "counts": counts })
-                })
-                .collect();
-            data(list)
+            // Counting reads whole history databases: not on the thread that draws the window.
+            let Some(rid) = current_rid() else { return Ok(None) };
+            let sender = app.worker.clone();
+            std::thread::spawn(move || {
+                let list: Vec<Value> = mizu_storage::import::detect()
+                    .into_iter()
+                    .map(|s| {
+                        let counts = mizu_storage::import::read(&s).counts();
+                        json!({ "id": s.id, "browser": s.browser, "profile": s.profile, "kind": s.kind, "counts": counts })
+                    })
+                    .collect();
+                sender.send(WorkerResult::Reply { key, rid, value: Value::Array(list) });
+            });
+            Ok(None)
         }
         Command::ImportRun { id, bookmarks, history, engines, to_bar, bar_name } => {
             let src = mizu_storage::import::detect().into_iter().find(|s| s.id == id).ok_or("That browser profile is no longer there")?;
@@ -608,7 +657,7 @@ pub fn handle_data(app: &mut App, window: WindowId, key: ViewKey, cmd: Command) 
                     }
                     // Mizu keywords start with '@' and are short; long ones ("example.com") are dropped.
                     let kw = keyword.trim_start_matches('@');
-                    let keyword = if !kw.is_empty() && kw.len() <= 8 && kw.chars().all(|c| c.is_alphanumeric()) { format!("@{kw}") } else { String::new() };
+                    let keyword = if !kw.is_empty() && kw.len() <= 8 && kw.chars().all(char::is_alphanumeric) { format!("@{kw}") } else { String::new() };
                     let engine = mizu_settings::SearchEngine { id: format!("imported-{:x}-{added_e}", mizu_storage::now_ms()), name: name.clone(), template: template.to_owned(), keyword };
                     if engine.is_valid() {
                         app.settings.search.custom_engines.push(engine);
@@ -626,7 +675,11 @@ pub fn handle_data(app: &mut App, window: WindowId, key: ViewKey, cmd: Command) 
         Command::NewtabData => {
             // Speed dial: the new tab's own shortcuts (separate from the bookmarks bar).
             let all = app.storage.shortcuts().unwrap_or_default();
-            let tile = |s: &mizu_storage::Shortcut| json!({ "id": s.id, "url": s.url, "title": s.title, "host": mizu_core::omnibox::host_of(&s.url) });
+            let icons = app.storage.site_icons().unwrap_or_default();
+            let tile = |s: &mizu_storage::Shortcut| {
+                let icon = mizu_storage::url_host(&s.url).and_then(|h| icons.get(h));
+                json!({ "id": s.id, "url": s.url, "title": s.title, "host": mizu_core::omnibox::host_of(&s.url), "icon": icon })
+            };
             let top: Vec<Value> = all
                 .iter()
                 .filter(|s| s.folder.is_none())
@@ -668,7 +721,7 @@ pub fn handle_data(app: &mut App, window: WindowId, key: ViewKey, cmd: Command) 
                 "tile_size": app.settings.appearance.newtab_tile_size,
                 "name": app.settings.appearance.newtab_name,
                 "media": app.media.to_json(private),
-                "closed": app.window(window).map(|w| w.strip.closed_tabs().take(6).map(|c| json!({ "url": c.url, "title": c.title })).collect::<Vec<_>>()).unwrap_or_default(),
+                "closed": app.window(window).map(|w| w.strip.closed_tabs().take(6).map(|c| json!({ "url": c.url, "title": c.title, "icon": mizu_storage::url_host(&c.url).and_then(|h| icons.get(h)) })).collect::<Vec<_>>()).unwrap_or_default(),
             }))
         }
         Command::UpdateCheck => {

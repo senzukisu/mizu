@@ -726,7 +726,7 @@ dependencies = [
 
 [[package]]
 name = "mizu-browser"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "base64 0.22.1",
  "embed-resource",
@@ -742,6 +742,7 @@ dependencies = [
  "mizu-userscripts",
  "serde",
  "serde_json",
+ "tempfile",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
@@ -753,16 +754,15 @@ dependencies = [
 
 [[package]]
 name = "mizu-core"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "serde",
- "thiserror 2.0.21",
  "url",
 ]
 
 [[package]]
 name = "mizu-engine"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -774,17 +774,16 @@ dependencies = [
 
 [[package]]
 name = "mizu-media"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "serde",
- "tracing",
  "windows",
  "windows-core",
 ]
 
 [[package]]
 name = "mizu-privacy"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "adblock",
  "base64 0.22.1",
@@ -800,7 +799,7 @@ dependencies = [
 
 [[package]]
 name = "mizu-settings"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "serde",
  "tempfile",
@@ -811,7 +810,7 @@ dependencies = [
 
 [[package]]
 name = "mizu-setup"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "embed-resource",
  "serde_json",
@@ -822,7 +821,7 @@ dependencies = [
 
 [[package]]
 name = "mizu-storage"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "rusqlite",
  "serde",
@@ -834,7 +833,7 @@ dependencies = [
 
 [[package]]
 name = "mizu-tabs"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "mizu-core",
  "serde",
@@ -842,7 +841,7 @@ dependencies = [
 
 [[package]]
 name = "mizu-ui"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -850,7 +849,7 @@ dependencies = [
 
 [[package]]
 name = "mizu-update"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -863,7 +862,7 @@ dependencies = [
 
 [[package]]
 name = "mizu-userscripts"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "serde",
  "serde_json",

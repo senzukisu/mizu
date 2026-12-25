@@ -17,7 +17,7 @@ function row(title, desc, control) {
 
 function cookiesCard() {
   const count = h('div', { class: 'd', text: 'Reading…' });
-  const list = h('div', { class: 'site-cookies' });
+  const list = h('div', { class: 'site-cookies', hidden: true });
   const forget = h('button', { class: 'btn danger', text: 'Delete cookies and site data' });
   forget.addEventListener('click', async () => {
     if (!confirm(i18n.tr('Delete this site’s cookies and data? You will be signed out of it.'))) return;
@@ -31,6 +31,7 @@ function cookiesCard() {
     mizu.request('site_cookies_for', { host }).then((r) => {
       const cookies = (r && r.cookies) || [];
       count.textContent = cookies.length === 1 ? i18n.tr('1 cookie') : i18n.tr(`${cookies.length} cookies`);
+      list.hidden = !cookies.length;
       list.replaceChildren(...cookies.slice(0, 60).map((c) => h('div', { translate: 'no' }, h('b', { text: c.name }), h('span', { text: ` · ${c.domain}${c.session ? ' · session' : ''}` }))));
     });
   loadCookies();
@@ -82,6 +83,12 @@ function httpCard() {
   return card('Secure connection', null, row('Allowed without HTTPS', 'You chose to open this site over HTTP when it had no secure version.', forget));
 }
 
+function lookCard() {
+  const note = info.dark_theme ? 'For sites that have no dark theme. Pictures stay as they are; some pages may look odd.' : 'Works with the dark theme (Settings → Appearance).';
+  const toggle = switchInput(info.dark, (v) => mizu.request('site_dark', { host, on: v }), { label: 'Dark version of this site' });
+  return card('Appearance', null, row('Dark version of this site', note, toggle));
+}
+
 function zoomCard() {
   const pct = info.zoom || info.zoom_default;
   const reset = h('button', { class: 'btn', text: 'Reset' });
@@ -106,7 +113,7 @@ function render() {
   go.addEventListener('click', () => mizu.send('open_url', { url: `https://${host}/`, disposition: 'current' }));
   main.replaceChildren(h('div', { class: 'page', style: { maxWidth: '820px' } },
     h('div', { class: 'site-head' }, letterAvatar(`https://${host}/`, host), h('div', { class: 'grow' }, h('h1', { translate: 'no', text: host }), h('div', { class: 'd', text: 'Site settings' })), go),
-    ...[shieldCard(), fingerprintSiteCard(), httpCard(), cookiesCard(), permissionsCard(), zoomCard(), historyCard()].filter(Boolean)));
+    ...[shieldCard(), fingerprintSiteCard(), httpCard(), cookiesCard(), permissionsCard(), lookCard(), zoomCard(), historyCard()].filter(Boolean)));
 }
 
 bootPage(() => {

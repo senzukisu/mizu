@@ -13,6 +13,7 @@
 const i18n = (() => {
   const RU = {
     // ── Tab strip, toolbar ──
+    'A new way to browse.': 'Новый взгляд на браузер.',
     'Add to Mizu': 'Добавить в Mizu',
     'Installing extension…': 'Устанавливаю расширение…',
     'Close tab (Ctrl+W)': 'Закрыть вкладку (Ctrl+W)',
@@ -34,7 +35,6 @@ const i18n = (() => {
     'Downloads (Ctrl+J)': 'Загрузки (Ctrl+J)',
     'Bookmark this page (Ctrl+D)': 'Добавить в закладки (Ctrl+D)',
     'Install this extension in Mizu': 'Установить это расширение в Mizu',
-    'Bookmark pages with Ctrl+D or the star to see them here.': 'Добавляйте страницы в закладки (Ctrl+D или звёздочка) — они появятся здесь.',
     'Private': 'Приватно',
     'Restore': 'Восстановить',
     'Maximize': 'Развернуть',
@@ -112,7 +112,6 @@ const i18n = (() => {
     'Shield is off for this site': 'Shield выключен для этого сайта',
     'ads and trackers blocked on this page': 'рекламы и трекеров заблокировано на странице',
     'Content blocking is turned off in Settings.': 'Блокировка контента выключена в настройках.',
-    'Tracking prevention (engine)': 'Защита от отслеживания (движок)',
     'Shield dashboard': 'Панель Shield',
     'Private window: nothing from this site is kept after you close it.': 'Приватное окно: после закрытия от этого сайта ничего не останется.',
     'Connection is secure. Information you send to this site is encrypted.': 'Соединение защищено. Данные, которые вы отправляете сайту, зашифрованы.',
@@ -153,12 +152,7 @@ const i18n = (() => {
     'Operating system': 'Операционная система',
     'Profile folder': 'Папка профиля',
     'Updates': 'Обновления',
-    'The web engine (Microsoft Edge WebView2) is kept up to date automatically by Windows, including security fixes. Mizu 0.1.0 itself does not yet update automatically: new versions are published on the project page.':
-      'Веб-движок (Microsoft Edge WebView2) обновляется автоматически через Windows, включая исправления безопасности. Сам Mizu 0.1.0 пока не обновляется автоматически: новые версии публикуются на странице проекта.',
     'Privacy': 'Конфиденциальность',
-    'Mizu sends no analytics or telemetry to Kagi Studio. Your history, bookmarks and settings are stored only on this device. Filter lists are downloaded directly from their maintainers.':
-      'Mizu не отправляет в Kagi Studio никакой аналитики и телеметрии. История, закладки и настройки хранятся только на этом устройстве. Списки фильтров загружаются напрямую у их авторов.',
-    'A new way to browse.': 'Новый взгляд на браузер.',
 
     // ── Blocked page ──
     'Go back': 'Назад',
@@ -186,6 +180,11 @@ const i18n = (() => {
     // ── History ──
     'Today': 'Сегодня',
     'Yesterday': 'Вчера',
+    'Save a picture of this page': 'Сохранить снимок страницы',
+    'Picture saved to Downloads': 'Снимок сохранён в «Загрузки»',
+    'Could not save the picture': 'Не удалось сохранить снимок',
+    'Bookmark deleted': 'Закладка удалена',
+    'Remove everything from this site': 'Удалить всё с этого сайта',
     'Remove from history': 'Удалить из истории',
     'No pages match your search.': 'Ничего не найдено.',
     'Pages you visit will appear here. Private windows are never recorded.': 'Здесь появятся посещённые страницы. Приватные окна никогда не записываются.',
@@ -294,13 +293,11 @@ const i18n = (() => {
     'General': 'Основные',
     'Appearance': 'Внешний вид',
     'Search': 'Поиск',
-    'Privacy & Shield': 'Конфиденциальность и Shield',
     'Security': 'Безопасность',
     'Tabs': 'Вкладки',
     'Performance': 'Производительность',
     'Media': 'Мультимедиа',
     'Advanced': 'Дополнительно',
-    'Saved — restart Mizu to apply this change': 'Сохранено — перезапустите Mizu, чтобы применить',
     'Saved': 'Сохранено',
     'On startup': 'При запуске',
     'When Mizu starts': 'При запуске Mizu',
@@ -311,7 +308,6 @@ const i18n = (() => {
     "If Mizu didn't close normally, your tabs come back.": 'Если Mizu закрылся некорректно, вкладки вернутся.',
     'Confirm before closing many tabs': 'Подтверждать закрытие нескольких вкладок',
     'Language': 'Язык',
-    'Interface language. "Automatic" follows Windows.': 'Язык интерфейса. «Автоматически» — как в Windows.',
     'Automatic': 'Автоматически',
     'Custom colour': 'Свой цвет',
     'Theme': 'Тема',
@@ -323,7 +319,6 @@ const i18n = (() => {
     'Accent colour': 'Акцентный цвет',
     'Interface': 'Интерфейс',
     'Style': 'Стиль',
-    'Soft uses rounded, floating controls; Crisp is flatter.': '«Мягкий» — скруглённые парящие элементы, «Чёткий» — более плоский.',
     'Soft': 'Мягкий',
     'Crisp': 'Чёткий',
     'Density': 'Плотность',
@@ -367,10 +362,7 @@ const i18n = (() => {
     'Apply rules': 'Применить правила',
     'No exceptions. Turn Shield off for a site from the shield button in the address bar.': 'Исключений нет. Выключить Shield для сайта можно кнопкой со щитом в адресной строке.',
     'Remove exception': 'Удалить исключение',
-    "Blocks ads, trackers and known malicious content with filter lists in uBlock Origin syntax, on top of the engine's own tracking prevention.":
-      'Блокирует рекламу, трекеры и известный вредоносный контент по спискам фильтров в синтаксисе uBlock Origin — в дополнение к защите от отслеживания в движке.',
     'Block ads and trackers': 'Блокировать рекламу и трекеры',
-    'Network filtering, element hiding and scriptlets, like uBlock Origin.': 'Сетевые фильтры, скрытие элементов и скриптлеты — как в uBlock Origin.',
     'Tracking prevention': 'Защита от отслеживания',
     'Engine-level protection against cross-site tracking storage. Strict may break some sign-ins.': 'Защита на уровне движка от межсайтового отслеживания. «Строгая» может нарушить вход на некоторых сайтах.',
     'Send Global Privacy Control': 'Отправлять Global Privacy Control',
@@ -387,10 +379,7 @@ const i18n = (() => {
     'Local storage, IndexedDB, service workers.': 'Local storage, IndexedDB, service workers.',
     'Download history': 'История загрузок',
     'Files stay on disk.': 'Файлы остаются на диске.',
-    'Forms and passwords': 'Формы и пароли',
-    'Mizu does not have its own password manager yet. These let the engine remember entries inside your profile.': 'В Mizu пока нет своего менеджера паролей. Эти настройки позволяют движку запоминать данные в вашем профиле.',
     'Offer to save passwords': 'Предлагать сохранять пароли',
-    'Autofill forms': 'Автозаполнение форм',
     'Browsing history': 'История просмотров',
     'Cached images and files': 'Кешированные изображения и файлы',
     'Site storage (local storage, IndexedDB, service workers)': 'Данные сайтов (local storage, IndexedDB, service workers)',
@@ -428,9 +417,6 @@ const i18n = (() => {
     'Next to current': 'Рядом с текущей',
     'At the end': 'В конце',
     'Switch to tabs opened from links': 'Переключаться на вкладки, открытые по ссылкам',
-    'Sleeping tabs': 'Спящие вкладки',
-    "Background tabs you haven't used for a while are suspended to save memory and battery. Tabs playing audio never sleep.":
-      'Фоновые вкладки, которыми вы давно не пользовались, приостанавливаются для экономии памяти и батареи. Вкладки со звуком не засыпают.',
     'Put inactive tabs to sleep': 'Усыплять неактивные вкладки',
     'After': 'Через',
     'Efficiency mode': 'Режим эффективности',
@@ -467,19 +453,16 @@ const i18n = (() => {
     'Ctrl+Shift+B': 'Ctrl+Shift+B',
 
     // ── Shield page ──
-    'Most blocked this session': 'Чаще всего блокировалось за сеанс',
     'Nothing blocked yet in this session.': 'В этом сеансе ещё ничего не заблокировано.',
     'Shield settings': 'Настройки Shield',
     'Update filter lists': 'Обновить списки фильтров',
     'Ad & tracker blocking': 'Блокировка рекламы и трекеров',
-    'uBlock Origin–compatible filtering: network rules, element hiding, scriptlets.': 'Фильтрация, совместимая с uBlock Origin: сетевые правила, скрытие элементов, скриптлеты.',
     'Engine tracking prevention': 'Защита от отслеживания в движке',
     'Restricts storage access for known trackers.': 'Ограничивает доступ известных трекеров к хранилищу.',
     'Statistics are kept on this device only. Mizu Shield cannot make you anonymous: websites can still see your IP address and recognise you when you sign in.':
       'Статистика хранится только на этом устройстве. Mizu Shield не делает вас анонимным: сайты по-прежнему видят ваш IP-адрес и узнают вас после входа в аккаунт.',
     'blocked since Mizu started': 'заблокировано с запуска Mizu',
     'blocked in total': 'заблокировано всего',
-    'active filter rules': 'активных правил фильтрации',
 
     // ── Errors ──
     'Request failed': 'Запрос не выполнен',
@@ -488,18 +471,15 @@ const i18n = (() => {
     'unsupported': 'не поддерживается',
 
     // ── Passwords ──
-    'Password manager': 'Менеджер паролей',
     'Open password manager': 'Открыть менеджер паролей',
     // ── Updates & shortcuts ──
     'Update now': 'Обновить сейчас',
     'Later': 'Позже',
     'Download': 'Скачать',
-    'Checks for new versions when Mizu starts and every few hours, then asks before installing.': 'Проверяет новые версии при запуске Mizu и каждые несколько часов, а перед установкой спрашивает.',
     'The new version is downloaded and verified. Mizu restarts and your tabs come back.': 'Новая версия загружена и проверена. Mizu перезапустится, а вкладки вернутся.',
     'This copy is not installed with MizuSetup, so it cannot update itself. Download the new version from the releases page.': 'Эта копия установлена не через MizuSetup и не может обновиться сама. Скачайте новую версию со страницы выпусков.',
     'Shortcuts': 'Сочетания клавиш',
     'Search shortcuts': 'Поиск сочетаний',
-    'Shortcuts work everywhere in Mizu. Some page shortcuts (Find, Print, Developer tools) are handled by the web engine.': 'Сочетания работают во всём Mizu. Некоторые сочетания страниц (поиск, печать, инструменты разработчика) обрабатывает веб-движок.',
     'Windows': 'Окна',
     'Navigation': 'Навигация',
     'Page': 'Страница',
@@ -511,7 +491,6 @@ const i18n = (() => {
     'Forward': 'Вперёд',
     'Reload page': 'Обновить страницу',
     'Reload without cache': 'Обновить без кеша',
-    'Search from the address bar': 'Поиск из адресной строки',
     'Find on page': 'Найти на странице',
     'Print': 'Печать',
     'Zoom in / out': 'Увеличить / уменьшить',
@@ -630,7 +609,6 @@ const i18n = (() => {
     'The start of 0.4': 'Начало 0.4',
     'Next in this series: fingerprinting defence and encrypted backups.': 'Дальше в этой серии: защита от отпечатков и зашифрованные резервные копии.',
     'blocked today': 'заблокировано сегодня',
-    'in the last 30 days': 'за последние 30 дней',
     'Last 30 days': 'Последние 30 дней',
     'Blocked per day, last 30 days': 'Заблокировано по дням за 30 дней',
     'Sites where the most was blocked': 'Сайты, где заблокировано больше всего',
@@ -665,7 +643,6 @@ const i18n = (() => {
     'What\u2019s new': 'Что нового',
     'Here is what this update brings.': 'Вот что принесло это обновление.',
     'Also since your last version': 'А ещё с вашей прошлой версии',
-    'Earlier in 0.3': 'Раньше в 0.3',
     'Every change, in detail': 'Все изменения подробно',
     'Show after every update': 'Показывать после каждого обновления',
     'You\u2019ll see this page after updates': 'Эта страница будет открываться после обновлений',
@@ -677,7 +654,6 @@ const i18n = (() => {
     'What\u2019s new, after every update': '«Что нового» после каждого обновления',
     'This page opens once after Mizu updates, in the language you use Mizu in. Turn it off below, in Settings or in the welcome tour.': 'Эта страница открывается один раз после обновления Mizu — на языке, который выбран в Mizu. Выключить её можно ниже, в настройках или в приветственном туре.',
     'Ready for 0.4': 'Готовимся к 0.4',
-    'The groundwork for the next big step — stronger privacy and encrypted backups — is laid out in the roadmap.': 'Основа следующего большого шага — более сильная приватность и зашифрованные резервные копии — расписана в плане развития.',
     'Updates that undo themselves': 'Обновления, которые умеют откатываться',
     'If a new version doesn\u2019t start, Mizu goes back to the previous one and tells you. A beta channel gets versions earlier.': 'Если новая версия не запустится, Mizu вернётся к предыдущей и сообщит об этом. Бета-канал получает версии раньше.',
     'Mizu connects to a site while you type its address, loads pinned tabs in the background, and the loading bar shows real progress.': 'Mizu подключается к сайту, пока вы набираете адрес, загружает закреплённые вкладки в фоне, а полоса загрузки показывает настоящий ход загрузки.',
@@ -823,17 +799,7 @@ const i18n = (() => {
     'Open with…': 'Открыть с помощью…',
     'Crash reports': 'Отчёты о сбоях',
     'No crashes recorded. If Mizu ever crashes, a report is saved here and never sent.': 'Сбоев не было. Если Mizu когда-нибудь упадёт, отчёт сохранится здесь и никуда не отправится.',
-    'Move in from another browser': 'Переезд из другого браузера',
-    'Bookmarks, history and search engines from Chrome, Edge, Brave, Vivaldi, Opera or Firefox.': 'Закладки, история и поисковики из Chrome, Edge, Brave, Vivaldi, Opera или Firefox.',
     'Tab groups': 'Группы вкладок',
-    'Named, coloured groups in both layouts; collapse them to a chip with a count.': 'Именованные цветные группы в обоих видах; сворачиваются в метку со счётчиком.',
-    'Quick actions': 'Быстрые действия',
-    'Type > in the address bar: clear a site\u2019s data, mute all tabs, unload the rest and more.': 'Наберите > в адресной строке: очистить данные сайта, выключить звук везде, выгрузить остальные вкладки и другое.',
-    'Units in the address bar': 'Единицы в адресной строке',
-    '10 km in mi, 70 f to c, 2 kg to lb: the answer appears as you type.': '10 km in mi, 70 f to c, 2 kg to lb — ответ появляется сразу.',
-    'A short tour on first start: your style, default browser and import.': 'Короткое знакомство при первом запуске: стиль, браузер по умолчанию и импорт.',
-    'Every playing tab in one panel, with a volume per site and media keys.': 'Все играющие вкладки в одной панели, громкость для каждого сайта и медиаклавиши.',
-    'Quick action': 'Быстрое действие',
     'Clear cookies and data for this site': 'Очистить куки и данные этого сайта',
     'Mute all tabs': 'Выключить звук во всех вкладках',
     'Unmute all tabs': 'Включить звук во всех вкладках',
@@ -1011,24 +977,11 @@ const i18n = (() => {
     'Third-party cookies blocked. See and clear any site\u2019s data from the lock icon.': 'Сторонние куки заблокированы. Данные любого сайта видны и стираются через значок замка.',
     'Side tabs': 'Боковые вкладки',
     'Tabs in a sidebar, with pinned sites as icons that remember their page.': 'Вкладки сбоку, закреплённые сайты — иконками, которые помнят свою страницу.',
-    'Links to apps': 'Ссылки в программы',
-    'Steam, Telegram, Zoom and mail links open their app, after asking you.': 'Ссылки Steam, Telegram, Zoom и почты открываются в своей программе — после вопроса.',
     'Userscripts per site, with automatic updates.': 'Пользовательские скрипты для нужных сайтов, с автообновлением.',
     'Chromium extensions from the Chrome Web Store.': 'Расширения Chromium из Chrome Web Store.',
     'Pop any video into a floating window and switch videos there.': 'Любое видео — в плавающее окно, с переключением видео прямо в нём.',
     "What's new": 'Что нового',
-    'Sign-ins survive a restart': 'Вход на сайты сохраняется после перезапуска',
-    'With "Continue where I left off", session cookies are kept, so sites stay signed in.': 'С «Продолжить с того же места» сессионные куки сохраняются, и сайты не разлогинивают.',
     'Third-party cookies blocked': 'Сторонние куки заблокированы',
-    'Embedded ads and trackers can no longer set or read cookies.': 'Встроенная реклама и трекеры больше не могут ставить и читать куки.',
-    'Links open apps': 'Ссылки открывают программы',
-    'Mizu asks before a site opens Steam, Telegram, Zoom or your mail app.': 'Mizu спрашивает, прежде чем сайт откроет Steam, Telegram, Zoom или почту.',
-    'Pinned tabs in the sidebar': 'Закреплённые вкладки сбоку',
-    'A grid of icons: drag a tab up to pin it, down to unpin it.': 'Сетка иконок: перетащите вкладку вверх, чтобы закрепить, вниз — чтобы открепить.',
-    'Bookmarks bar, Other bookmarks and shortcuts': 'Панель закладок, другие закладки и ярлыки',
-    'Three separate lists: the bar, Other bookmarks, and the tiles on the new tab.': 'Три отдельных списка: панель, «Другие закладки» и плитки на новой вкладке.',
-    'Searchable settings': 'Поиск по настройкам',
-    'Find any setting with Ctrl+F; changes that need a restart offer a button.': 'Любая настройка находится по Ctrl+F, а для перезапуска есть кнопка.',
     'All releases': 'Все релизы',
     'Search settings': 'Поиск настроек',
     'Search results': 'Результаты поиска',
@@ -1065,8 +1018,6 @@ const i18n = (() => {
     "Adds previous/next video and 10-second skip buttons. On YouTube they use the player's own playlist; elsewhere they switch between the videos on the page.": 'Добавляет кнопки «предыдущее/следующее видео» и перемотку на 10 секунд. На YouTube они используют плейлист плеера, на других сайтах — переключают видео на странице.',
     'Show only the icon, without the "PiP" label.': 'Только значок, без надписи «PiP».',
     'Keyboard shortcut': 'Сочетание клавиш',
-    'Pops out the playing video on any page, even with the button turned off. Reload open pages to apply changes.': 'Выносит играющее видео в отдельное окно на любой странице, даже если кнопка выключена. Чтобы применить изменения, перезагрузите открытые страницы.',
-    'Hover a video to pop it out into a floating window that stays on top. Works even where a site hides its own button.': 'Наведите курсор на видео, чтобы вынести его в плавающее окно поверх других. Работает даже там, где сайт прячет свою кнопку.',
     'Open in new window': 'Открыть в новом окне',
     'Open in private window': 'Открыть в приватном окне',
     'Copy link': 'Копировать ссылку',
@@ -1080,7 +1031,6 @@ const i18n = (() => {
     'Add at least one site': 'Добавьте хотя бы один сайт',
     'Saved — reload pages to apply': 'Сохранено — перезагрузите страницы, чтобы применить',
     'A site name covers all its pages and subdomains: youtube.com. Limit to a section with a path: github.com/user. Patterns like https://*.example.org/* work too.': 'Имя сайта включает все его страницы и поддомены: youtube.com. Чтобы ограничить разделом, добавьте путь: github.com/user. Шаблоны вида https://*.example.org/* тоже работают.',
-    'Your saved logins, encrypted with your Windows account. View, edit, import or export them.': 'Ваши сохранённые логины, зашифрованные учётной записью Windows. Просмотр, изменение, импорт и экспорт.',
     'Passwords': 'Пароли',
     'Saved password for this site': 'Сохранённый пароль для этого сайта',
     'Saved passwords for this site': 'Сохранённые пароли для этого сайта',
@@ -1117,7 +1067,6 @@ const i18n = (() => {
     'The exported file contains your passwords in plain text. Anyone who opens it can read them. Continue?': 'Экспортируемый файл содержит пароли в открытом виде — их сможет прочитать любой, кто его откроет. Продолжить?',
     'Offering to save passwords is turned off in Settings → Privacy.': 'Предложение сохранять пароли выключено в Настройки → Конфиденциальность.',
     'Passwords are encrypted with your Windows account (DPAPI) and never leave this device. Import accepts CSV exports from Chrome, Edge, Firefox, Opera, Brave, Vivaldi and Bitwarden.': 'Пароли шифруются вашей учётной записью Windows (DPAPI) и никогда не покидают это устройство. Импорт принимает CSV-экспорт из Chrome, Edge, Firefox, Opera, Brave, Vivaldi и Bitwarden.',
-    'Mizu Passwords stores logins encrypted with your Windows account (DPAPI) on this device only.': 'Mizu Passwords хранит логины зашифрованными вашей учётной записью Windows (DPAPI) только на этом устройстве.',
     'After you sign in, Mizu asks whether to remember the login. Fill it later with the key in the address bar.': 'После входа Mizu спросит, запомнить ли логин. Вставить его потом можно ключом в адресной строке.',
     'View, edit, import from other browsers or export.': 'Просмотр, изменение, импорт из других браузеров и экспорт.',
     'Engine form autofill': 'Автозаполнение форм движком',
@@ -1128,7 +1077,6 @@ const i18n = (() => {
 
     // ── Vertical tabs ──
     'Tab layout': 'Расположение вкладок',
-    'Vertical tabs live in a sidebar on the left; collapse it to icons with the arrow at its bottom.': 'Вертикальные вкладки находятся в боковой панели слева; её можно свернуть до значков стрелкой внизу.',
     'Top': 'Сверху',
     'Side': 'Сбоку',
     'Collapse sidebar': 'Свернуть панель',
@@ -1136,7 +1084,6 @@ const i18n = (() => {
     'Drag to resize': 'Потяните, чтобы изменить ширину',
     'Open windows maximized': 'Открывать окна развёрнутыми',
     'Update Mizu automatically': 'Обновлять Mizu автоматически',
-    'Downloads signed updates in the background and installs them when you restart.': 'Загружает подписанные обновления в фоне и устанавливает их при перезапуске.',
     'Checking for updates…': 'Проверка обновлений…',
     'Mizu is up to date.': 'Установлена последняя версия Mizu.',
     'Updates are signed by Kagi Studio and installed automatically.': 'Обновления подписаны Kagi Studio и устанавливаются автоматически.',
@@ -1148,27 +1095,19 @@ const i18n = (() => {
 
     // ── Picture in picture ──
     'Picture-in-picture button on videos': 'Кнопка «картинка в картинке» на видео',
-    'Hover a video to pop it out into a floating window that stays on top. Shortcut: Alt+Shift+P. Works even where a site hides its own button.': 'Наведите на видео, чтобы вынести его в плавающее окно поверх остальных. Сочетание клавиш: Alt+Shift+P. Работает даже там, где сайт прячет свою кнопку.',
 
     // ── New tab ──
     'Add shortcut': 'Добавить ярлык',
     'Edit shortcut': 'Изменить ярлык',
-    'Enter an address': 'Введите адрес',
 
     // ── About ──
     'Logins encrypted with your Windows account, filled from the address bar.': 'Логины, зашифрованные учётной записью Windows, вставляются из адресной строки.',
-    'uBlock Origin–compatible ad and tracker blocking built into the browser.': 'Встроенная блокировка рекламы и трекеров, совместимая с uBlock Origin.',
     'Mizu Scripts': 'Mizu Scripts',
-    'Tampermonkey-style userscripts with automatic updates.': 'Пользовательские скрипты в стиле Tampermonkey с автообновлением.',
-    'Chromium extensions straight from the Chrome Web Store.': 'Расширения Chromium прямо из Chrome Web Store.',
-    'Pop any video out into a floating window.': 'Выносите любое видео в плавающее окно.',
     'Private windows': 'Приватные окна',
-    'A separate in-memory session that leaves nothing behind.': 'Отдельный сеанс в памяти, после которого ничего не остаётся.',
     'Copy': 'Копировать',
     'Copied': 'Скопировано',
     'Web engine': 'Веб-движок',
     'Microsoft Edge WebView2 is updated automatically by Windows, including security fixes.': 'Microsoft Edge WebView2 обновляется автоматически через Windows, включая исправления безопасности.',
-    'New versions of Mizu are published on GitHub. Built-in updates are planned for 0.2.': 'Новые версии Mizu публикуются на GitHub. Встроенное обновление запланировано на 0.2.',
     'Releases': 'Релизы',
     'Mizu sends no analytics or telemetry to Kagi Studio. Your history, bookmarks, passwords and settings are stored only on this device. Filter lists are downloaded directly from their maintainers.': 'Mizu не отправляет в Kagi Studio никакой аналитики и телеметрии. История, закладки, пароли и настройки хранятся только на этом устройстве. Списки фильтров загружаются напрямую у их авторов.',
     'Source code': 'Исходный код',
@@ -1176,7 +1115,87 @@ const i18n = (() => {
     'Changelog': 'Список изменений',
     'Roadmap': 'План развития',
     'Content blocking: adblock-rust and adblock-resources by Brave Software (MPL-2.0). Filter lists: uBlock Origin, EasyList, Peter Lowe and their contributors. Web engine: Microsoft Edge WebView2.': 'Блокировка контента: adblock-rust и adblock-resources от Brave Software (MPL-2.0). Списки фильтров: uBlock Origin, EasyList, Peter Lowe и их участники. Веб-движок: Microsoft Edge WebView2.',
-    'Install from the Chrome Web Store or Edge Add-ons, or from a .crx / .zip file or an unpacked folder (manifest.json). Extensions have no toolbar button in Mizu 0.1 — open their options from this page. Mizu Shield already blocks ads without any extension.': 'Устанавливайте из Chrome Web Store или Edge Add-ons, из файла .crx / .zip или распакованной папки (manifest.json). В Mizu 0.1 у расширений нет кнопки на панели — их параметры открываются на этой странице. Mizu Shield блокирует рекламу и без расширений.',
+    'Dark theme': 'Тёмная тема',
+    'Light theme': 'Светлая тема',
+    'Theme from Windows': 'Тема как в Windows',
+    'Turn Shield on or off for this site': 'Включить или выключить Shield для этого сайта',
+    'Block an element on this page': 'Скрыть элемент на этой странице',
+    'Copy a clean link to this page': 'Скопировать чистую ссылку на страницу',
+    'Split the screen with a new tab': 'Разделить экран с новой вкладкой',
+    'Tabs on top or in the sidebar': 'Вкладки сверху или сбоку',
+    'Pin or unpin this tab': 'Закрепить или открепить вкладку',
+    'Duplicate this tab': 'Дублировать вкладку',
+    'Print this page': 'Распечатать страницу',
+    'Settings of this site': 'Настройки этого сайта',
+    'Open Mizu Shield': 'Открыть Mizu Shield',
+    'Open Mizu Scripts': 'Открыть Mizu Scripts',
+    'Check your browser fingerprint': 'Проверить отпечаток браузера',
+    'What\'s new in Mizu': 'Что нового в Mizu',
+    'Open a site first': 'Сначала откройте сайт',
+    'Updating filter lists…': 'Списки фильтров обновляются…',
+    'Turn Shield on for this site first': 'Сначала включите Shield для этого сайта',
+    'This element cannot be blocked': 'Этот элемент скрыть нельзя',
+    'Hidden on this page. Private windows save no rules.': 'Скрыто на этой странице. В приватном окне правила не сохраняются.',
+    'Hidden. The rule is in Settings, Shield, My rules.': 'Скрыто. Правило лежит в «Настройки → Shield → Мои правила».',
+    'Enter to copy': 'Enter — скопировать',
+    'Undo': 'Вернуть',
+    'Shortcut removed': 'Ярлык убран',
+    'Type / in the address bar or on the new tab: dark theme, mute every tab, save a picture of the page and about forty more.': 'Наберите / в адресной строке или на новой вкладке: тёмная тема, звук во всех вкладках, снимок страницы и ещё около сорока команд.',
+    'Hide what annoys you': 'Скройте лишнее',
+    'Click the shield, choose Hide an element and click it on the page. It stays hidden on that site.': 'Нажмите на щит, выберите «Скрыть элемент» и щёлкните по нему на странице. На этом сайте он больше не появится.',
+    'Shield shows its work': 'Shield показывает, что сделал',
+    'See what was blocked on this page and what it was: ads, analytics or social networks.': 'Видно, что заблокировано на этой странице и что это было: реклама, аналитика или соцсети.',
+    'Links lose utm_source, gclid and other tracking parameters before they open.': 'Из ссылок убираются utm_source, gclid и другие метки слежки ещё до открытия.',
+    'A new start page': 'Новая стартовая страница',
+    'Suggestions as you type, real site icons, sites you open often, and Undo when you remove a tile.': 'Подсказки при наборе, настоящие значки сайтов, часто открываемые сайты и «Вернуть», если убрали плитку.',
+    'Safer inside': 'Надёжнее внутри',
+    'Stricter rules for userscripts, updates, extensions and private windows.': 'Строже правила для скриптов, обновлений, расширений и приватных окон.',
+    'Dark version of this site': 'Тёмная версия этого сайта',
+    'Works with the dark theme': 'Работает с тёмной темой',
+    'Works with the dark theme (Settings → Appearance).': 'Работает с тёмной темой («Настройки» → «Внешний вид»).',
+    'For sites that have no dark theme. Pictures stay as they are; some pages may look odd.': 'Для сайтов, у которых нет тёмной темы. Картинки не меняются; некоторые страницы могут выглядеть странно.',
+    'Dark pages': 'Тёмные страницы',
+    'A site has no dark theme? Type /darksite and Mizu darkens it, every time you open it.': 'У сайта нет тёмной темы? Наберите /darksite — и Mizu будет затемнять его каждый раз.',
+    'Reading': 'Чтение',
+    'Softer pictures at night': 'Мягкие картинки ночью',
+    'With the dark theme, pictures and video are a little darker. Point at one to see it as it is. Reload open pages to apply changes.': 'В тёмной теме картинки и видео немного темнее. Наведите, чтобы увидеть как есть. Обновите открытые страницы, чтобы применить.',
+    'Less motion on websites': 'Меньше движения на сайтах',
+    'Asks sites to skip animations and moving backgrounds. Requires restart.': 'Просит сайты обойтись без анимаций и движущихся фонов. Нужен перезапуск.',
+    'Copy anywhere': 'Копировать везде',
+    'Selecting, copying and right-clicking work even where a site forbids them. Sites with their own right-click menu lose it. Reload open pages to apply changes.': 'Выделение, копирование и правый щелчок работают, даже если сайт их запрещает. Сайты со своим меню правого щелчка его лишатся. Обновите открытые страницы, чтобы применить.',
+    'YouTube without Shorts': 'YouTube без Shorts',
+    'Hides Shorts from the home page, search, channels and the menu. Reload open pages to apply changes.': 'Убирает Shorts с главной, из поиска, каналов и меню. Обновите открытые страницы, чтобы применить.',
+    'New experiments': 'Новые эксперименты',
+    'Softer pictures at night, less motion, copying where sites forbid it, and YouTube without Shorts.': 'Мягкие картинки ночью, меньше движения, копирование там, где сайт запрещает, и YouTube без Shorts.',
+    'Quick commands': 'Быстрые команды',
+    'Dark theme, mute all tabs, hide an element and more': 'Тёмная тема, звук во всех вкладках, скрыть элемент и другое',
+    'Ads': 'Реклама',
+    'Analytics': 'Аналитика',
+    'Social networks': 'Соцсети',
+    'Other': 'Другое',
+    'Hide an element': 'Скрыть элемент',
+    'Point at an ad or a block on the page and hide it for good': 'Наведите на рекламу или блок на странице и скройте навсегда',
+    'Statistics': 'Статистика',
+    'Nothing blocked yet. Open a few sites and the chart fills up.': 'Пока ничего не заблокировано. Откройте несколько сайтов, и график заполнится.',
+    'What it was, this session': 'Что это было (за сеанс)',
+    'ads and trackers blocked in total': 'рекламы и трекеров заблокировано всего',
+    'today': 'сегодня',
+    'in 30 days': 'за 30 дней',
+    'this session': 'за сеанс',
+    'filter rules': 'правил фильтров',
+    'Network rules, element hiding and scriptlets, like uBlock Origin.': 'Сетевые правила, скрытие элементов и скриптлеты, как в uBlock Origin.',
+    'Clean links': 'Чистые ссылки',
+    'Links open without utm_source, gclid and other tracking parameters.': 'Ссылки открываются без utm_source, gclid и других меток слежки.',
+    'Links open without utm_source, gclid, fbclid and other parameters that only follow you around.': 'Ссылки открываются без utm_source, gclid, fbclid и других меток, которые нужны только для слежки.',
+    'Sites get slightly different device details each session.': 'Сайты каждый сеанс видят немного другие данные устройства.',
+    'Other companies on a page cannot keep cookies about you.': 'Чужие компании на странице не могут хранить куки о вас.',
+    'Your changes': 'Ваши изменения',
+    'Elements you hid and rules you wrote. To hide something, open the Shield panel on a site.': 'Скрытые вами элементы и ваши правила. Чтобы что-то скрыть, откройте панель Shield на сайте.',
+    'Sites get slightly different device details, so they cannot follow you by them.': 'Сайты видят немного изменённые данные устройства и не могут по ним следить.',
+    'Type / in the address bar: dark theme, mute all tabs, hide an element and more.': 'Наберите / в адресной строке: тёмная тема, звук во всех вкладках, скрыть элемент и другое.',
+    'Website': 'Сайт',
+    'Guide': 'Руководство',
+    'The downloaded update was changed on disk. Check for updates again.': 'Скачанное обновление изменилось на диске. Проверьте обновления ещё раз.',
   };
 
   // Strings with variable parts.
@@ -1184,6 +1203,9 @@ const i18n = (() => {
     [/^Mizu Shield: (\d+) blocked on this page$/, 'Mizu Shield: заблокировано на странице — $1'],
     [/^(\d+) scripts read device details · (\d+) look like fingerprinting$/, 'Данные устройства читали скрипты: $1 · похожи на отпечаток: $2'],
     [/^(\d+) scripts read device details$/, 'Данные устройства читали скрипты: $1'],
+    [/^Remove every visit to (.+) from history\?$/, 'Удалить из истории все посещения $1?'],
+    [/^Pages removed: (\d+)$/, 'Удалено страниц: $1'],
+    [/^Zoom to (\d+)%$/, 'Масштаб $1%'],
     [/^Show all (\d+)$/, 'Показать все ($1)'],
     [/^Search (.+) or enter address$/, 'Поиск в $1 или адрес'],
     [/^Search the web or enter address$/, 'Поиск или адрес'],
@@ -1281,11 +1303,15 @@ const i18n = (() => {
 
   let lang = document.documentElement.dataset.lang === 'ru' ? 'ru' : 'en';
 
+  // Answers for text that is not in the dictionary (titles, numbers): trying every pattern
+  // again on each redraw was most of the work.
+  const known = new Map();
+
   function tr(s) {
     if (lang !== 'ru' || !s) return s;
     const key = s.trim();
     if (!key) return s;
-    let out = RU[key];
+    let out = RU[key] ?? known.get(key);
     if (out === undefined) {
       for (const [re, rep] of PATTERNS) {
         if (re.test(key)) {
@@ -1294,7 +1320,10 @@ const i18n = (() => {
         }
       }
     }
-    if (out === undefined || out === key) return s;
+    if (out === undefined) out = key;
+    if (known.size > 2000) known.clear();
+    known.set(key, out);
+    if (out === key) return s;
     return s.replace(key, out);
   }
 
@@ -1357,6 +1386,8 @@ const i18n = (() => {
 
   return {
     tr,
+    /// Translates right now, for code that measures what it has just drawn.
+    now: walk,
     get lang() {
       return lang;
     },

@@ -51,6 +51,10 @@ pub struct TabState {
     /// Opened only to retry a download: close it once the download starts.
     pub close_if_download: bool,
     pub http_status: i32,
+    /// Address of the document on screen while the rest of it is still loading.
+    pub shown: Option<String>,
+    /// The engine is darkening this tab's page.
+    pub auto_dark: bool,
 }
 
 impl TabState {
@@ -75,6 +79,8 @@ impl TabState {
             last_active: Instant::now(),
             close_if_download: false,
             http_status: 0,
+            shown: None,
+            auto_dark: false,
         }
     }
 }
@@ -114,6 +120,8 @@ pub struct BrowserWindow {
     /// Text the suggestions were made for (remote results for older text are dropped).
     pub omnibox_query: String,
     pub state_dirty: bool,
+    /// The last state sent to the toolbar and sidebar, to skip identical updates.
+    pub last_state: String,
     pub closing: bool,
     /// The native window is shown once the browser UI has loaded (no empty frame on start).
     pub shown: bool,

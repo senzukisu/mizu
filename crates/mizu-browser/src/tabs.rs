@@ -67,6 +67,43 @@ pub fn apply_profile_settings(settings: &Settings, view: &View, private: bool) {
     });
 }
 
+impl crate::window::TabState {
+    /// Darkens the page when its site is on the list.
+    pub fn follow_dark(&mut self, sites: &[String]) {
+        let Some(view) = &self.view else { return };
+        let on = !sites.is_empty() && sites.contains(&zoom_host(&view.source()));
+        if on != self.auto_dark {
+            self.auto_dark = on;
+            view.set_auto_dark(on);
+        }
+    }
+}
+
+impl App {
+    /// Sites to darken now: none in the light theme.
+    fn dark_sites(&self) -> Vec<String> {
+        if crate::theme::is_dark(&self.settings) { self.settings.appearance.dark_sites.clone() } else { Vec::new() }
+    }
+
+    pub fn refresh_dark_sites(&mut self) {
+        let sites = self.dark_sites();
+        for t in self.windows.iter_mut().flat_map(|w| w.tabs.values_mut()) {
+            t.follow_dark(&sites);
+        }
+    }
+
+    pub fn set_dark_site(&mut self, host: &str, on: bool) {
+        let list = &mut self.settings.appearance.dark_sites;
+        list.retain(|h| h != host);
+        if on {
+            list.push(host.to_owned());
+            list.sort();
+        }
+        self.persist_settings();
+        self.refresh_dark_sites();
+    }
+}
+
 /// Background tabs unused for this long get a low memory target (efficiency mode).
 const LOW_MEMORY_AFTER: Duration = Duration::from_secs(120);
 
@@ -357,6 +394,7 @@ impl App {
             h.page_blocked.remove(&tab.0);
             h.fp_report.remove(&tab.0);
             h.gm_tokens.remove(&tab.0);
+            h.nav_ids.remove(&tab.0);
             h.pw_tokens.remove(&tab.0);
         });
         self.retire_view(view);
@@ -471,6 +509,8 @@ impl App {
         if matches!(event, ViewEvent::ContentLoading) && self.media.forget(tab.0) {
             self.media_dirty = true;
         }
+        let dark_sites = self.dark_sites();
+        let page_bg = crate::theme::page_rgba(&self.settings, private);
         let default_zoom = f64::from(self.settings.appearance.zoom_percent) / 100.0;
         let mut zoom_record: Option<(String, u32)> = None;
         let site_zoom = match &event {
@@ -483,14 +523,25 @@ impl App {
         let Some(w) = self.window_mut(window) else { return };
         let active = w.strip.active() == Some(tab);
         let mut record: Option<(String, String)> = None;
+        // Mizu's colour shows while a page is on its way. A site without a background of its own
+        // expects white behind its black text, so it gets white once its document is there
+        // (not earlier: a dark site must not flash).
+        if let (ViewEvent::ContentLoading | ViewEvent::DomContentLoaded, Some(v)) = (&event, w.tabs.get(&tab).and_then(|t| t.view.as_ref())) {
+            let ours = matches!(event, ViewEvent::ContentLoading) || mizu_core::internal::is_internal_url(&v.source());
+            v.set_background(if ours { page_bg } else { [255; 4] });
+        }
+        if let (ViewEvent::ContentLoading, Some(t)) = (&event, w.tabs.get_mut(&tab)) {
+            t.follow_dark(&dark_sites);
+        }
         let mut session_dirty = false;
+        let mut tile_icon = None;
         let mut title_update: Option<(String, String)> = None;
         {
             let Some(state) = w.tabs.get_mut(&tab) else { return };
             match event {
                 ViewEvent::SourceChanged { uri } => {
                     if let Some(t) = w.strip.get_mut(tab) {
-                        t.url = uri.clone();
+                        t.url = uri;
                     }
                     // Per-site zoom: a different site gets its own zoom (or the default).
                     if let Some((host, z)) = site_zoom {
@@ -535,7 +586,7 @@ impl App {
                     state.crashed = false;
                     state.favicon = None;
                 }
-                ViewEvent::NavigationCompleted { success, http_status, web_error } => {
+                ViewEvent::NavigationCompleted { success, http_status, web_error, .. } => {
                     let attempt = hot::with(|h| {
                         if success {
                             h.https_pending.remove(&tab.0);
@@ -571,19 +622,34 @@ impl App {
                     state.http_status = http_status;
                     let url = w.strip.get(tab).map(|t| t.url.clone()).unwrap_or_default();
                     let title = w.strip.get(tab).map(|t| t.title.clone()).unwrap_or_default();
-                    if success && !private {
-                        record = Some((url, title));
+                    // 14: the user went on before everything had loaded. The page was seen.
+                    let left = state.shown.take().filter(|_| !success && web_error == 14);
+                    if !private {
+                        record = match left {
+                            Some(old) if old != url => Some((old, String::new())),
+                            Some(_) => Some((url, title)),
+                            None => success.then_some((url, title)),
+                        };
+                        tile_icon = record.as_ref().map(|r| r.0.clone()).zip(state.favicon.clone());
                     }
                 }
                 ViewEvent::DomContentLoaded => {
+                    state.shown = w.strip.get(tab).map(|t| t.url.clone());
                     if state.loading {
                         state.progress = state.progress.max(0.75);
                     }
                 }
                 ViewEvent::FaviconChanged { png } => {
                     state.favicon = png_data_url(&png);
-                    let ev = Event::Favicon { id: tab.0, data: state.favicon.clone().unwrap_or_default() }.to_json();
+                    let state_icon = state.favicon.clone();
+                    let loading = state.loading;
+                    let ev = Event::Favicon { id: tab.0, data: state_icon.clone().unwrap_or_default() }.to_json();
                     w.post_chrome(&ev);
+                    // While a page loads the address may already be the next one: the icon is
+                    // kept when the visit is recorded.
+                    if !private && !loading {
+                        tile_icon = w.strip.get(tab).map(|t| t.url.clone()).zip(state_icon);
+                    }
                 }
                 ViewEvent::AudioChanged { playing, muted } => {
                     state.audible = playing;
@@ -626,6 +692,9 @@ impl App {
             if changed {
                 self.persist_settings();
             }
+        }
+        if let Some((url, icon)) = tile_icon {
+            let _ = self.storage.set_site_icon(&url, &icon);
         }
         if let Some((url, title)) = record {
             if !url.is_empty() {
@@ -697,7 +766,7 @@ impl App {
             let t = w.strip.get(tab)?;
             let s = w.tabs.get(&tab)?;
             let key = tab.0;
-            let blocked = hot::with(|h| h.page_blocked.get(&key).copied().unwrap_or(0)).unwrap_or(0);
+            let blocked = hot::with(|h| h.page_blocked.get(&key).map_or(0, |p| p.total)).unwrap_or(0);
             let shield_on = self.settings.privacy.content_blocking
                 && !hot::with(|h| crate::shield::allowlisted(&h.allowlist, &t.url)).unwrap_or(false);
             let security = if is_internal_url(&t.url) {
@@ -770,9 +839,14 @@ impl App {
             },
         });
         let ev = Event::State { state }.to_json();
-        w.post_chrome(&ev);
         if let Some(w) = self.window_mut(id) {
             w.state_dirty = false;
+            // Loading pages mark the window dirty many times over; most of those updates carry
+            // nothing the toolbar shows.
+            if w.last_state != ev {
+                w.post_chrome(&ev);
+                w.last_state = ev;
+            }
         }
     }
 
@@ -784,7 +858,7 @@ impl App {
             // Both halves of a split on screen count as active.
             let shown = w.split.filter(|_| w.split_visible()).map(|s| [s.left, s.right]);
             let active = w.strip.active();
-            for (id, s) in w.tabs.iter_mut() {
+            for (id, s) in &mut w.tabs {
                 if shown.is_some_and(|x| x.contains(id)) {
                     continue;
                 }
@@ -805,7 +879,7 @@ impl App {
             let shown = w.split.filter(|_| w.split_visible()).map(|s| [s.left, s.right]);
             let active = w.strip.active();
             let mut changed = false;
-            for (id, s) in w.tabs.iter_mut() {
+            for (id, s) in &mut w.tabs {
                 if Some(*id) == active || shown.is_some_and(|x| x.contains(id)) || s.sleeping || s.audible || s.loading {
                     continue;
                 }
@@ -996,7 +1070,7 @@ impl App {
             Some(Role::Tab { window, .. } | Role::Chrome(window) | Role::Flyout(window)) => window,
             None => return,
         };
-        crate::commands::run_shortcut(self, window, s);
+        crate::actions::run_shortcut(self, window, s);
     }
 
 

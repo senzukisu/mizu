@@ -186,7 +186,6 @@ pub enum Command {
         #[serde(default)]
         value: Option<f64>,
     },
-    MediaList,
     /// Local crash reports: how many there are, and opening their folder.
     CrashReports,
     OpenCrashFolder,
@@ -227,7 +226,11 @@ pub enum Command {
         offset: usize,
     },
     HistoryDelete { id: i64 },
+    /// Forgets every visit to one site.
+    HistoryDeleteSite { host: String },
     HistoryClear { range: String },
+    /// Icons of the sites in tiles and bookmarks, by host.
+    SiteIcons,
     BookmarksGet,
     BookmarkAdd { parent: i64, title: String, url: String },
     BookmarkAddFolder { parent: i64, title: String },
@@ -264,6 +267,14 @@ pub enum Command {
     },
     /// Drop tile `id` onto tile `onto`: they make a folder.
     ShortcutFolder { id: i64, onto: i64, title: String },
+    /// Sites visited most that have no tile yet, offered when adding one.
+    NewtabFrequent,
+    /// Suggestions under the new tab's own search box.
+    NewtabSuggest { text: String },
+    /// Start picking an element on the page to hide (Shield panel).
+    BlockElement,
+    /// Opens (or runs) one of those suggestions.
+    NewtabCommit { url: String },
     /// New tab look, from its Customize panel.
     NewtabPrefs {
         background: String,
@@ -292,6 +303,8 @@ pub enum Command {
     SiteCookiesFor { host: String },
     SiteShield { host: String, enabled: bool },
     SiteKeepSignedIn { host: String, keep: bool },
+    /// Let the engine darken this site in the dark theme.
+    SiteDark { host: String, on: bool },
     /// Deletes the site's cookies and storage (local storage, IndexedDB, caches, workers).
     SiteForget { host: String },
     /// Cookies the active tab's site can read (names and domains, no values).
@@ -411,6 +424,7 @@ impl Command {
                 | Self::OmniboxInput { .. }
                 | Self::OmniboxCommit { .. }
                 | Self::OmniboxClose
+                | Self::BlockElement
         )
     }
 }
@@ -526,6 +540,8 @@ pub enum Event {
     FocusContent,
     /// Copy text to the clipboard and confirm (the address-bar calculator).
     CopyText { text: String },
+    /// Put text into the address bar and keep typing (a search engine's keyword).
+    FillAddress { text: String },
     /// Find in page result: active match (1-based, 0 = none) and total.
     FindResult { active: i32, count: i32 },
     /// A download started; the chrome may open its downloads panel.

@@ -59,6 +59,8 @@ const ICONS = {
   clipboard: [['rect', { x: 5.5, y: 5, width: 13, height: 15.5, rx: 2 }], ['path', { d: 'M9 5V3.5h6V5' }]],
   edit: [['path', { d: 'M4.5 19.5l1-4.5L15.5 5a2 2 0 0 1 3 3l-10 10z' }], ['path', { d: 'M13.5 7l3 3' }]],
   sparkle: [['path', { d: 'M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z' }]],
+  contrast: [['circle', { cx: 12, cy: 12, r: 8 }], ['path', { d: 'M12 4v16a8 8 0 0 0 0-16z', fill: 'currentColor' }]],
+  image: [['rect', { x: 3.5, y: 5, width: 17, height: 14, rx: 2 }], ['circle', { cx: 8.5, cy: 10, r: 1.5 }], ['path', { d: 'M4 17l5-4 3 2.5 4-4 4.5 4' }]],
   eye: [['path', { d: 'M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z' }], ['circle', { cx: 12, cy: 12, r: 2.8 }]],
   wave: [['path', { d: 'M3 10c2 0 2-2 4.5-2S10 10 12 10s2-2 4.5-2S19 10 21 10M3 15c2 0 2-2 4.5-2S10 15 12 15s2-2 4.5-2S19 15 21 15' }]],
   media: [['rect', { x: 3.5, y: 5.5, width: 17, height: 13, rx: 2 }], ['path', { d: 'M10 9.5l5 2.5-5 2.5z' }]],

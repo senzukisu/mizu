@@ -1,5 +1,8 @@
 //! Browser state and lifecycle.
 
+mod launch;
+mod surfaces;
+
 use crate::downloads::Downloads;
 use crate::flyout::Flyout;
 use crate::handler::Dispatcher;
@@ -143,6 +146,9 @@ fn engine_args(settings: &Settings) -> Vec<String> {
         // sites get no cookies, first-party sign-ins keep working.
         args.push("--test-third-party-cookie-phaseout".into());
     }
+    if settings.labs.less_motion {
+        args.push("--force-prefers-reduced-motion".into());
+    }
     // Experimental engine features go into one --enable-features switch.
     let labs = &settings.labs;
     let features: Vec<&str> = [
@@ -269,6 +275,10 @@ pub fn start(paths: ProfilePaths, args: LaunchArgs) -> Result<(), String> {
         stats_dirty: false,
         scripts: mizu_userscripts::ScriptStore::open(&paths.root.join("scripts")),
         gm_tokens: HashMap::new(),
+        nav_ids: HashMap::new(),
+        strip_tracking: settings.privacy.strip_tracking,
+        stripped: HashMap::new(),
+        pick_tokens: HashMap::new(),
         nav_started: HashMap::new(),
         pw_tokens: HashMap::new(),
         media_tokens: HashMap::new(),
@@ -289,6 +299,7 @@ pub fn start(paths: ProfilePaths, args: LaunchArgs) -> Result<(), String> {
         password_capture: settings.privacy.password_manager,
         pip_button: settings.media.pip_button,
         pip_config: crate::scripts::pip_config(&settings.media),
+        page_tweaks: crate::scripts::PageTweaks::new(&settings),
         bindings: crate::shortcuts::Bindings::build(&settings.shortcuts),
         capturing_keys: Default::default(),
     });
@@ -444,7 +455,7 @@ fn pump() {
             }
         }
     }
-    with(|app| app.flush());
+    with(App::flush);
 }
 
 impl App {
@@ -542,18 +553,17 @@ impl App {
             self.downloads.dirty = false;
             self.downloads.urgent = false;
             self.last_downloads_push = std::time::Instant::now();
-            let any_private = self.windows.iter().any(|w| w.private);
-            let items = self.downloads.to_json(any_private);
-            let ev = Event::Downloads { items: items.clone() }.to_json();
+            // A normal window never lists what a private one downloads.
+            let normal_ev = Event::Downloads { items: self.downloads.to_json(false) }.to_json();
+            let private_ev = self.windows.iter().any(|w| w.private).then(|| Event::Downloads { items: self.downloads.to_json(true) }.to_json());
             for w in &mut self.windows {
                 w.state_dirty = true;
                 if w.flyout.is_open(mizu_ui::protocol::FlyoutKind::Downloads) {
                     if let Some(v) = &w.flyout.view {
-                        v.post_json(&ev);
+                        v.post_json(private_ev.as_ref().filter(|_| w.private).unwrap_or(&normal_ev));
                     }
                 }
             }
-            let normal_ev = Event::Downloads { items: self.downloads.to_json(false) }.to_json();
             crate::internal::broadcast_to_pages(self, "downloads", &normal_ev);
         }
         // Media hub: drop tabs that are gone, then refresh buttons, open panels and new tabs.
@@ -610,6 +620,7 @@ impl App {
                 }
             }
             WorkerResult::SearchSuggestions { window, query, items } => self.merge_search_suggestions(window, &query, items),
+            WorkerResult::Reply { key, rid, value } => crate::commands::reply(key, rid, value),
             WorkerResult::MediaReport(report, token) => {
                 if let Some((key, rid)) = self.media_waiters.remove(&token) {
                     crate::commands::reply(key, rid, serde_json::to_value(&*report).unwrap_or_default());
@@ -738,546 +749,6 @@ impl App {
         }
     }
 
-    fn on_forwarded_launch(&mut self, args: LaunchArgs) {
-        if args.urls.is_empty() {
-            let id = self.main_window(args.private);
-            match id {
-                Some(id) => {
-                    if let Some(w) = self.window(id) {
-                        window::focus_window(w.hwnd);
-                    }
-                    if !args.private {
-                        self.new_window(false, None);
-                    }
-                }
-                None => {
-                    self.new_window(args.private, None);
-                }
-            }
-            return;
-        }
-        let urls: Vec<String> = args
-            .urls
-            .iter()
-            .filter_map(|u| crate::omnibox::resolve_input(&self.settings, u))
-            .collect();
-        match self.main_window(args.private) {
-            Some(id) => {
-                for u in urls {
-                    self.open_tab(id, u, crate::tabs::OpenOptions::foreground());
-                }
-                if let Some(w) = self.window(id) {
-                    window::focus_window(w.hwnd);
-                }
-            }
-            None => {
-                self.new_window(args.private, Some(urls));
-            }
-        }
-    }
-
-    /// Notes the running version; returns the previous one when Mizu was just updated (and
-    /// not on a fresh install, where the welcome tour shows instead).
-    fn note_version(&mut self) -> Option<String> {
-        let g = &mut self.settings.general;
-        let now = mizu_core::VERSION;
-        if g.seen_version == now {
-            return None;
-        }
-        // Copies from before 0.3.6 have no seen_version; a completed tour means a returning user.
-        let previous = if g.seen_version.is_empty() { (g.welcome_version > 0).then(String::new) } else { Some(g.seen_version.clone()) };
-        g.seen_version = now.to_owned();
-        self.persist_settings();
-        previous
-    }
-
-    fn open_initial_windows(&mut self, args: &LaunchArgs) {
-        let updated_from = self.note_version();
-        // Welcome tour: first run, and once after an update that brings a new tour. It opens
-        // alone; the browser window follows when the tour is finished or closed. A launch with
-        // a link (from another app) opens the browser at once and leaves the tour for later.
-        if !args.private && args.urls.is_empty() && self.settings.general.welcome_version < mizu_settings::WELCOME_VERSION {
-            self.pending_startup = Some(args.clone());
-            self.open_app_window("mizu://welcome/");
-            return;
-        }
-        self.open_startup_windows(args);
-        if let Some(from) = updated_from.filter(|_| self.settings.general.whats_new && !args.private) {
-            if let Some(id) = self.main_window(false) {
-                let url = if from.is_empty() { "mizu://whatsnew/".to_owned() } else { format!("mizu://whatsnew/?from={from}") };
-                tracing::info!(from, "updated: showing what's new");
-                self.open_tab(id, url, crate::tabs::OpenOptions::foreground());
-            }
-        }
-    }
-
-    fn open_startup_windows(&mut self, args: &LaunchArgs) {
-        use mizu_settings::StartupBehavior;
-        let urls: Vec<String> = args.urls.iter().filter_map(|u| crate::omnibox::resolve_input(&self.settings, u)).collect();
-        if args.private {
-            self.new_window(true, Some(urls));
-            return;
-        }
-        let restore = match self.settings.general.startup {
-            StartupBehavior::RestoreSession => true,
-            _ => self.crashed_last_time && self.settings.general.restore_after_crash,
-        };
-        let session = if restore { self.previous_session.take() } else { None };
-        match session {
-            Some(s) if !s.is_empty() => {
-                self.restore_session(&s);
-                if !urls.is_empty() {
-                    if let Some(id) = self.main_window(false) {
-                        for u in urls {
-                            self.open_tab(id, u, crate::tabs::OpenOptions::foreground());
-                        }
-                    }
-                }
-            }
-            _ => {
-                let initial = if urls.is_empty() {
-                    match self.settings.general.startup {
-                        StartupBehavior::HomePage => vec![self.settings.general.home_page.clone()],
-                        _ => Vec::new(),
-                    }
-                } else {
-                    urls
-                };
-                self.new_window(false, Some(initial));
-            }
-        }
-    }
-
-    /// Opens a browser window. `urls`: `None` → one new-tab page, `Some([])` → same.
-    pub fn new_window(&mut self, private: bool, urls: Option<Vec<String>>) -> WindowId {
-        self.new_window_with(private, urls, None, None)
-    }
-
-    pub fn new_window_with(
-        &mut self,
-        private: bool,
-        urls: Option<Vec<String>>,
-        placement: Option<(i32, i32, i32, i32, bool)>,
-        snapshot: Option<&mizu_tabs::WindowSnapshot>,
-    ) -> WindowId {
-        let id = WindowId::next();
-        let app_mode = std::mem::take(&mut self.next_window_app);
-        let title = if private { "Mizu – Private" } else { "Mizu" };
-        let hwnd = window::create_native(id, title, placement);
-        crate::win::apply_backdrop(hwnd, crate::theme::is_dark(&self.settings) || private, self.settings.appearance.translucency && !private);
-        let chrome_key = TabId::next().0;
-        hot::register(chrome_key, Role::Chrome(id), private);
-        let flyout = Flyout::new(hwnd, id);
-        hot::register(flyout.key, Role::Flyout(id), private);
-
-        let mut strip = mizu_tabs::TabStrip::new();
-        let mut tabs = HashMap::new();
-        let mut split = None;
-        if let Some(snap) = snapshot {
-            strip = mizu_tabs::TabStrip::from_snapshot(snap);
-            split = snap.split.and_then(|(l, r, ratio)| {
-                let (l, r) = (strip.tabs().get(l)?.id, strip.tabs().get(r)?.id);
-                (l != r).then_some(window::Split { left: l, right: r, ratio: ratio.clamp(0.2, 0.8) })
-            });
-            for t in strip.tabs() {
-                tabs.insert(t.id, window::TabState::new(Some(t.url.clone())));
-                hot::register(t.id.0, Role::Tab { window: id, tab: t.id }, private);
-            }
-        }
-
-        self.windows.push(BrowserWindow {
-            id,
-            hwnd,
-            private,
-            strip,
-            tabs,
-            chrome: None,
-            chrome_key,
-            chrome_ready: false,
-            chrome_height: 86.0,
-            omnibox_anchor: mizu_ui::Anchor { x: 120.0, y: 44.0, width: 600.0, height: 36.0 },
-            flyout,
-            fullscreen: Default::default(),
-            suggestions: Vec::new(),
-            omnibox_query: String::new(),
-            state_dirty: true,
-            closing: false,
-            shown: false,
-            activated: false,
-            created_at: std::time::Instant::now(),
-            show_maximized: app_mode || self.settings.general.start_maximized || placement.is_some_and(|p| p.4),
-            spare: None,
-            preconnected: Vec::new(),
-            menu_open: false,
-            spare_creating: false,
-            sidebar: None,
-            sidebar_key: TabId::next().0,
-            sidebar_ready: false,
-            sidebar_creating: false,
-            side_tabs: !app_mode && self.settings.appearance.tab_layout == "side",
-            sidebar_collapsed: self.settings.appearance.sidebar_collapsed,
-            sidebar_width: f64::from(self.settings.appearance.sidebar_width),
-            app: app_mode,
-            split,
-            split_drag: false,
-        });
-
-        self.create_surface_views(id);
-
-        let urls = urls.unwrap_or_default();
-        if snapshot.is_none() {
-            if urls.is_empty() {
-                self.open_tab(id, mizu_core::internal::InternalPage::NewTab.url(), crate::tabs::OpenOptions::foreground());
-            } else {
-                for (i, u) in urls.into_iter().enumerate() {
-                    let mut o = crate::tabs::OpenOptions::foreground();
-                    o.activate = i == 0;
-                    self.open_tab(id, u, o);
-                }
-            }
-        } else if let Some(active) = self.window(id).and_then(|w| w.active_tab()) {
-            self.activate_tab(id, active);
-        }
-        // The window appears when its UI reports ready (commands::Ready), with a fallback so
-        // a slow engine start never leaves Mizu invisible.
-        // SAFETY: one-shot timer on our message window.
-        unsafe {
-            SetTimer(Some(self.msg_hwnd), TIMER_SHOW, 2000, None);
-        }
-        self.session_dirty = true;
-        id
-    }
-
-    fn create_surface_views(&mut self, id: WindowId) {
-        let Some(w) = self.window(id) else { return };
-        let private = w.private;
-        let hwnd = w.hwnd;
-        let chrome_key = w.chrome_key;
-        let profile = if private { ProfileKind::Private } else { ProfileKind::Normal };
-        let base = ViewConfig {
-            key: chrome_key,
-            profile,
-            chrome: true,
-            devtools: cfg!(debug_assertions),
-            smartscreen: false,
-            background: crate::theme::chrome_rgba(&self.settings, private),
-            intercept_all: false,
-            internal_scheme: mizu_core::internal::SCHEME.into(),
-        };
-        View::create(&self.engine, hwnd, base, self.handler.clone(), move |res| {
-            queue::with_app(move |app| match res {
-                Ok(view) => {
-                    hot::attach_view(chrome_key, view.clone());
-                    view.navigate("mizu://chrome/");
-                    match app.window_mut(id) {
-                        Some(w) => {
-                            w.chrome = Some(view);
-                            w.layout();
-                        }
-                        None => view.close(),
-                    }
-                }
-                Err(e) => {
-                    tracing::error!(error = %e, "chrome view failed");
-                    // The engine of a previous run was still shutting down with other settings
-                    // (after "Restart Mizu"): start once more when it has gone, instead of
-                    // leaving a window that cannot show anything.
-                    if std::env::var_os("MIZU_RETRIED").is_none() && app.windows.iter().all(|w| !w.chrome_ready) {
-                        tracing::warn!("restarting once: the engine could not create the browser view");
-                        // SAFETY: only this process reads the variable, before any thread uses it.
-                        unsafe { std::env::set_var("MIZU_RETRIED", "1") };
-                        RELAUNCH.store(true, std::sync::atomic::Ordering::SeqCst);
-                        let ids: Vec<_> = app.windows.iter().map(|w| w.id).collect();
-                        for wid in ids {
-                            app.close_window(wid);
-                        }
-                    }
-                }
-            });
-        });
-    }
-
-    /// Creates the vertical-tabs sidebar view of a window (if the layout asks for one).
-    pub fn ensure_sidebar(&mut self, id: WindowId) {
-        let Some(w) = self.window_mut(id) else { return };
-        if !w.side_tabs || w.sidebar.is_some() || w.sidebar_creating {
-            return;
-        }
-        w.sidebar_creating = true;
-        let (hwnd, key, private) = (w.hwnd, w.sidebar_key, w.private);
-        hot::register(key, Role::Chrome(id), private);
-        let config = ViewConfig {
-            key,
-            profile: if private { ProfileKind::Private } else { ProfileKind::Normal },
-            chrome: true,
-            devtools: cfg!(debug_assertions),
-            smartscreen: false,
-            background: {
-                let [r, g, b] = crate::theme::frame_rgb(&self.settings, private);
-                [r, g, b, 0xff]
-            },
-            intercept_all: false,
-            internal_scheme: mizu_core::internal::SCHEME.into(),
-        };
-        View::create(&self.engine, hwnd, config, self.handler.clone(), move |res| {
-            queue::with_app(move |app| match res {
-                Ok(view) => {
-                    hot::attach_view(key, view.clone());
-                    view.navigate("mizu://chrome/?sidebar");
-                    match app.window_mut(id) {
-                        Some(w) if w.side_tabs => {
-                            w.sidebar_creating = false;
-                            view.set_visible(false);
-                            w.sidebar = Some(view);
-                        }
-                        Some(w) => {
-                            w.sidebar_creating = false;
-                            view.close();
-                        }
-                        None => view.close(),
-                    }
-                }
-                Err(e) => tracing::error!(error = %e, "sidebar view failed"),
-            });
-        });
-    }
-
-    /// Removes the sidebar view (switching back to the top tab strip).
-    fn remove_sidebar(&mut self, id: WindowId) {
-        let Some(w) = self.window_mut(id) else { return };
-        if let Some(s) = w.sidebar.take() {
-            s.close();
-        }
-        w.sidebar_ready = false;
-        let key = w.sidebar_key;
-        w.sidebar_key = TabId::next().0;
-        hot::forget(key);
-        w.layout();
-    }
-
-    /// Creates the flyout's view. Deferred until the chrome is ready so both views do not
-    /// compete during startup.
-    pub fn create_flyout_view(&mut self, id: WindowId) {
-        let Some(w) = self.window(id) else { return };
-        if w.flyout.view.is_some() || w.flyout.creating {
-            return;
-        }
-        let private = w.private;
-        let flyout_hwnd = w.flyout.hwnd;
-        let flyout_key = w.flyout.key;
-        let base = ViewConfig {
-            key: flyout_key,
-            profile: if private { ProfileKind::Private } else { ProfileKind::Normal },
-            chrome: true,
-            devtools: cfg!(debug_assertions),
-            smartscreen: false,
-            background: [0, 0, 0, 0],
-            intercept_all: false,
-            internal_scheme: mizu_core::internal::SCHEME.into(),
-        };
-        if let Some(w) = self.window_mut(id) {
-            w.flyout.creating = true;
-        }
-        let flyout_cfg = ViewConfig {
-            key: flyout_key,
-            background: {
-                let [r, g, b] = crate::theme::frame_rgb(&self.settings, private);
-                [r, g, b, 0xff]
-            },
-            ..base
-        };
-        View::create(&self.engine, flyout_hwnd, flyout_cfg, self.handler.clone(), move |res| {
-            queue::with_app(move |app| match res {
-                Ok(view) => {
-                    hot::attach_view(flyout_key, view.clone());
-                    view.navigate("mizu://flyout/");
-                    match app.window_mut(id) {
-                        Some(w) => w.flyout.view = Some(view),
-                        None => view.close(),
-                    }
-                }
-                Err(e) => tracing::error!(error = %e, "flyout view failed"),
-            });
-        });
-    }
-
-    pub fn on_window_resized(&mut self, id: WindowId) {
-        if let Some(w) = self.window_mut(id) {
-            w.layout();
-            w.flyout.hide();
-            w.state_dirty = true;
-        }
-        self.session_dirty = true;
-    }
-
-    pub fn on_window_moved(&mut self, id: WindowId) {
-        if let Some(w) = self.window_mut(id) {
-            if let Some(c) = &w.chrome {
-                c.notify_parent_moved();
-            }
-            if let Some(v) = w.active_view() {
-                v.notify_parent_moved();
-            }
-            w.flyout.hide();
-        }
-        self.session_dirty = true;
-    }
-
-    pub fn on_window_activated(&mut self, id: WindowId, active: bool) {
-        // Focus moves into the page only when the window really becomes active. Moving
-        // focus itself produces activation messages, so reacting to every WM_ACTIVATE (or
-        // to activations of a still-hidden window) loops forever: the window never
-        // appears, timers starve, and Explorer stalls waiting for us.
-        let Some(w) = self.window_mut(id) else { return };
-        if !w.shown {
-            return;
-        }
-        let was_active = std::mem::replace(&mut w.activated, active);
-        if !active || was_active {
-            return;
-        }
-        {
-            // Most recently used window last, so `main_window` finds it.
-            if let Some(pos) = self.windows.iter().position(|w| w.id == id) {
-                let w = self.windows.remove(pos);
-                self.windows.push(w);
-            }
-            if let Some(w) = self.window(id) {
-                if !w.flyout.is_open(mizu_ui::protocol::FlyoutKind::Omnibox) {
-                    if let Some(v) = w.active_view() {
-                        v.focus();
-                    }
-                }
-            }
-        }
-    }
-
-    pub fn flyout_deactivated(&mut self, id: WindowId) {
-        let pending_prompt = self.window_mut(id).and_then(|w| {
-            let p = w.flyout.prompt_id.take();
-            w.flyout.hide();
-            p
-        });
-        if let Some(pid) = pending_prompt {
-            // Dismissed by clicking elsewhere: deny once, do not remember.
-            if let Some(p) = self.prompts.remove(&pid) {
-                p.request.respond(Some(false));
-            }
-            self.show_next_prompt(id);
-        }
-    }
-
-    pub fn on_system_theme_changed(&mut self) {
-        if self.settings.appearance.theme == mizu_settings::Theme::System {
-            self.apply_settings_to_surfaces();
-        }
-    }
-
-    pub fn request_close_window(&mut self, id: WindowId) {
-        let Some(w) = self.window(id) else { return };
-        let count = w.strip.len();
-        let needs_confirm = count > 1
-            && self.settings.general.confirm_close_multiple_tabs
-            && self.windows.len() == 1
-            && w.flyout.ready;
-        if !needs_confirm {
-            self.close_window(id);
-            return;
-        }
-        let restore = !w.private && self.settings.general.startup == mizu_settings::StartupBehavior::RestoreSession;
-        let data = serde_json::json!({
-            "title": format!("Close {count} tabs?"),
-            "message": if w.private {
-                "Private tabs and their data will be gone for good.".to_owned()
-            } else if restore {
-                "They will be reopened the next time you start Mizu.".to_owned()
-            } else {
-                "You can reopen them from History.".to_owned()
-            },
-            "confirm": "Close Mizu",
-            "can_skip": true,
-        });
-        self.show_confirm(id, ConfirmKind::CloseWindow, data);
-    }
-
-    /// Shows the centred confirmation flyout in window `id`.
-    pub fn show_confirm(&mut self, id: WindowId, kind: ConfirmKind, data: serde_json::Value) {
-        let Some(w) = self.window(id) else { return };
-        let width = crate::win::client_rect(w.hwnd).right as f64 / crate::win::dpi_scale(w.hwnd);
-        let anchor = mizu_ui::Anchor { x: width / 2.0, y: 60.0, width: 0.0, height: 0.0 };
-        self.pending_confirm = Some((id, kind));
-        self.show_flyout(id, mizu_ui::protocol::FlyoutKind::Confirm, anchor, data, None);
-    }
-
-    pub fn close_window(&mut self, id: WindowId) {
-        // Closing the welcome window counts as having seen the tour; the browser window it
-        // held back opens now.
-        if self.window(id).is_some_and(|w| w.app) {
-            if self.settings.general.welcome_version < mizu_settings::WELCOME_VERSION {
-                self.settings.general.welcome_version = mizu_settings::WELCOME_VERSION;
-                self.persist_settings();
-            }
-            if let Some(args) = self.pending_startup.take() {
-                self.open_startup_windows(&args);
-            }
-        }
-        let normal_remaining = self.windows.iter().filter(|w| !w.private && !w.app && w.id != id).count();
-        let is_private = self.window(id).is_some_and(|w| w.private);
-        if !is_private && normal_remaining == 0 {
-            // Keep session cookies for the restored session; close once they are saved.
-            let view = self.window(id).and_then(|w| w.chrome.clone());
-            if self.save_session_cookies_then(view, move |a| a.close_window(id)) {
-                return;
-            }
-            // Last normal window: remember it for "restore session".
-            self.save_session();
-            self.quitting_session_saved();
-        }
-        let Some(pos) = self.windows.iter().position(|w| w.id == id) else { return };
-        let mut w = self.windows.remove(pos);
-        w.closing = true;
-        for (tab, state) in w.tabs.drain() {
-            if let Some(v) = state.view {
-                v.close();
-            }
-            hot::forget(tab.0);
-        }
-        if let Some(c) = w.chrome.take() {
-            c.close();
-        }
-        if let Some(s) = w.spare.take() {
-            s.close();
-        }
-        if let Some(s) = w.sidebar.take() {
-            s.close();
-        }
-        hot::forget(w.sidebar_key);
-        hot::forget(w.chrome_key);
-        hot::forget(w.flyout.key);
-        w.flyout.destroy();
-        window::destroy_native(w.hwnd);
-        self.prompts.retain(|_, p| p.window != id);
-
-        if is_private && !self.windows.iter().any(|w| w.private) {
-            // InPrivate engine data is discarded by the engine with its last view; drop our
-            // in-memory traces too.
-            self.session_permissions.clear();
-            self.downloads.forget_private();
-            tracing::info!("last private window closed, private session discarded");
-        }
-        if self.windows.is_empty() {
-            self.quitting = true;
-            // SAFETY: ends the message loop.
-            unsafe { PostQuitMessage(0) };
-        } else {
-            self.session_dirty = true;
-        }
-    }
-
-    fn quitting_session_saved(&mut self) {
-        self.session_dirty = false;
-    }
-
     pub fn on_view_event(&mut self, key: ViewKey, event: ViewEvent) {
         match hot::role(key) {
             Some(Role::Tab { window, tab }) => self.on_tab_event(window, tab, event),
@@ -1297,96 +768,6 @@ impl App {
                 }
             }
             None => {}
-        }
-    }
-
-    /// Re-applies appearance and engine settings everywhere after a change.
-    pub fn apply_settings_to_surfaces(&mut self) {
-        let ui = crate::theme::ui_settings(&self.settings);
-        let ev = Event::Settings { settings: ui }.to_json();
-        let dark = crate::theme::is_dark(&self.settings);
-        let side = self.settings.appearance.tab_layout == "side";
-        let collapsed = self.settings.appearance.sidebar_collapsed;
-        let width = self.settings.appearance.sidebar_width;
-        let ids: Vec<WindowId> = self.windows.iter().map(|w| w.id).collect();
-        for id in ids {
-            let Some(w) = self.window_mut(id) else { continue };
-            let changed = w.side_tabs != side;
-            w.side_tabs = side;
-            w.sidebar_collapsed = collapsed;
-            w.sidebar_width = f64::from(width);
-            w.layout();
-            if changed {
-                if side {
-                    self.ensure_sidebar(id);
-                } else {
-                    self.remove_sidebar(id);
-                }
-            }
-        }
-        for w in &mut self.windows {
-            crate::win::apply_backdrop(w.hwnd, dark || w.private, self.settings.appearance.translucency && !w.private);
-            if let Some(c) = &w.chrome {
-                c.set_background(crate::theme::chrome_rgba(&self.settings, w.private));
-                c.post_json(&ev);
-            }
-            if let Some(f) = &w.flyout.view {
-                f.post_json(&ev);
-            }
-            if let Some(s) = &w.sidebar {
-                s.post_json(&ev);
-            }
-            for t in w.tabs.values() {
-                if let Some(v) = &t.view {
-                    crate::tabs::apply_view_settings(&self.settings, v);
-                }
-            }
-            // Profile-wide settings: once per profile through any of its views.
-            let slot = usize::from(w.private);
-            match w.tabs.values().find_map(|t| t.view.as_ref()) {
-                Some(v) => {
-                    crate::tabs::apply_profile_settings(&self.settings, v, w.private);
-                    self.profile_settings_applied[slot] = true;
-                }
-                None => self.profile_settings_applied[slot] = false,
-            }
-            w.state_dirty = true;
-            // SAFETY: repaint our own window with the new frame colour.
-            unsafe {
-                let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(w.hwnd), None, true);
-            }
-        }
-        crate::internal::broadcast_to_pages(self, "", &ev);
-        hot::with(|h| {
-            h.content_blocking = self.settings.privacy.content_blocking;
-            h.global_privacy_control = self.settings.privacy.global_privacy_control;
-            h.https_first = self.settings.privacy.https_first;
-            h.fingerprinting = self.settings.privacy.fingerprinting != "off";
-            h.fp_strict = self.settings.privacy.fingerprinting == "strict";
-            h.fp_exceptions = self.settings.privacy.fingerprint_exceptions.iter().map(|x| crate::https::site(x)).collect();
-            // Session exceptions (a site that redirected back to HTTP) are kept.
-            h.http_allowed.extend(self.settings.privacy.http_allowed.iter().map(|x| crate::https::site(x)));
-            h.theme_attrs = crate::theme::html_attrs(&self.settings);
-            h.password_capture = self.settings.privacy.password_manager;
-            h.pip_button = self.settings.media.pip_button;
-            h.pip_config = crate::scripts::pip_config(&self.settings.media);
-            h.media_hub = self.settings.media.media_hub;
-            h.media_player = crate::players::chosen(&self.settings.media.player);
-            h.mizu_page_menu = self.settings.appearance.mizu_page_menu;
-            h.ui_ru = crate::theme::ui_language(&self.settings) == "ru";
-            h.site_volumes = self.settings.media.site_volumes.iter().map(|(k, v)| (k.clone(), *v)).collect();
-            h.bindings = crate::shortcuts::Bindings::build(&self.settings.shortcuts);
-            h.allowlist = self.settings.privacy.allowlist.iter().map(|x| crate::shield::normalize_host(x)).collect();
-        });
-        // Fingerprinting defence: re-register the lasting script when its inputs changed.
-        let base = hot::with(|h| crate::scripts::fingerprint_base_script(h)).flatten();
-        if base != self.fp_base_last {
-            self.fp_base_last = base.clone();
-            for w in &self.windows {
-                for v in w.tabs.values().filter_map(|t| t.view.as_ref()).chain(w.spare.as_ref()) {
-                    v.set_base_script(base.clone(), || {});
-                }
-            }
         }
     }
 

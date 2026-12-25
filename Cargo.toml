@@ -4,12 +4,10 @@ members = ["crates/*"]
 default-members = ["crates/mizu-browser"]
 
 [workspace.package]
-version = "0.4.3"
+version = "0.4.4"
 edition = "2024"
 rust-version = "1.85"
-authors = ["Kagi Studio"]
 license = "MPL-2.0"
-repository = "https://github.com/senzukisu/mizu"
 
 [workspace.dependencies]
 mizu-core = { path = "crates/mizu-core" }

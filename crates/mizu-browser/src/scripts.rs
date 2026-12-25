@@ -74,6 +74,57 @@ fn js_str(s: &str) -> String {
 
 /// Builds the document-start script for a top-level navigation to `uri`, or `None` if nothing
 /// needs injecting.
+/// Adds a stylesheet to the page as early as possible, also where the site's security policy
+/// forbids `<style>`.
+fn style_script(css: &str) -> String {
+    format!(
+        "(()=>{{const css={css};const add=()=>{{const s=document.createElement('style');s.setAttribute('data-mizu','shield');s.textContent=css;(document.head||document.documentElement).appendChild(s);if(!s.sheet)try{{const c=new CSSStyleSheet();c.replaceSync(css);document.adoptedStyleSheets=[...document.adoptedStyleSheets,c];}}catch(e){{}}}};\
+         if(document.documentElement)add();else new MutationObserver((m,o)=>{{if(document.documentElement){{o.disconnect();add();}}}}).observe(document,{{childList:true}});}})();",
+        css = js_str(css)
+    )
+}
+
+/// Settings → Experimental: small changes to web pages.
+#[derive(Default)]
+pub struct PageTweaks {
+    dim_pictures: bool,
+    unlock_copy: bool,
+    hide_shorts: bool,
+}
+
+impl PageTweaks {
+    pub fn new(settings: &mizu_settings::Settings) -> Self {
+        let labs = &settings.labs;
+        Self { dim_pictures: labs.dim_pictures && crate::theme::is_dark(settings), unlock_copy: labs.unlock_copy, hide_shorts: labs.hide_shorts }
+    }
+
+    fn push_into(&self, uri: &str, parts: &mut Vec<String>) {
+        if self.dim_pictures {
+            parts.push(style_script(
+                "img,video,picture>img{filter:brightness(.78);transition:filter .2s}img:hover,video:hover,:fullscreen video,video:fullscreen{filter:none}",
+            ));
+        }
+        if self.hide_shorts && mizu_storage::url_host(uri).is_some_and(|h| h == "youtube.com" || h == "m.youtube.com") {
+            parts.push(style_script(SHORTS_CSS));
+        }
+        if self.unlock_copy {
+            parts.push(UNLOCK_COPY_SCRIPT.into());
+        }
+    }
+}
+
+const SHORTS_CSS: &str = "ytd-reel-shelf-renderer,ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),ytd-rich-shelf-renderer[is-shorts],\
+grid-shelf-view-model:has(ytm-shorts-lockup-view-model),ytd-guide-entry-renderer:has(a[title='Shorts']),ytd-mini-guide-entry-renderer:has(a[title='Shorts']),\
+yt-tab-shape[tab-title='Shorts'],ytd-video-renderer:has(a[href^='/shorts/']),ytm-reel-shelf-renderer,ytm-pivot-bar-item-renderer:has(.pivot-shorts){display:none!important}";
+
+/// Sites that forbid copying cancel these events: Mizu hears them first and keeps them away
+/// from the page. Editors and games that draw their own menus lose them too, hence experimental.
+const UNLOCK_COPY_SCRIPT: &str = r"(()=>{const own=(e)=>{const t=e.target;return t&&t.closest&&t.closest('input,textarea,[contenteditable],canvas');};
+for(const n of ['contextmenu','copy','cut','selectstart'])window.addEventListener(n,(e)=>{if(!own(e))e.stopImmediatePropagation();},true);
+const css='body,body *:not(input):not(textarea):not(button){-webkit-user-select:text!important;user-select:text!important}';
+const add=()=>{try{const c=new CSSStyleSheet();c.replaceSync(css);document.adoptedStyleSheets=[...document.adoptedStyleSheets,c];}catch(e){}};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add,{once:true});else add();})();";
+
 pub fn document_script(h: &mut Hot, key: ViewKey, uri: &str) -> Option<String> {
     let origin = mizu_core::omnibox::origin_of(uri)?;
     let mut parts: Vec<String> = Vec::new();
@@ -89,11 +140,7 @@ pub fn document_script(h: &mut Hot, key: ViewKey, uri: &str) -> Option<String> {
         if let Some(blocker) = &h.blocker {
             let cosmetic = blocker.cosmetic(uri);
             if !cosmetic.css.is_empty() {
-                parts.push(format!(
-                    "(()=>{{const css={css};const add=()=>{{const s=document.createElement('style');s.setAttribute('data-mizu','shield');s.textContent=css;(document.head||document.documentElement).appendChild(s);}};\
-                     if(document.documentElement)add();else new MutationObserver((m,o)=>{{if(document.documentElement){{o.disconnect();add();}}}}).observe(document,{{childList:true}});}})();",
-                    css = js_str(&cosmetic.css)
-                ));
+                parts.push(style_script(&cosmetic.css));
             }
             if !cosmetic.script.is_empty() {
                 parts.push(format!("try{{\n{}\n}}catch(e){{}}", cosmetic.script));
@@ -116,11 +163,7 @@ pub fn document_script(h: &mut Hot, key: ViewKey, uri: &str) -> Option<String> {
         h.cosmetic_pages.remove(&key);
     }
 
-    // A page that paints no background of its own gets the system page colour for its own
-    // colour scheme (white for normal pages, dark for `color-scheme: dark`), like in other
-    // browsers; Mizu's dark backdrop would leave black text unreadable. Checked once the page
-    // has its styles, so dark sites never flash white.
-    parts.push(PAGE_BACKGROUND_SCRIPT.into());
+    h.page_tweaks.push_into(uri, &mut parts);
 
     // The shortcut always works; the hover button follows the settings.
     parts.push(PIP_SCRIPT.replace("__MIZU_PIP__", &h.pip_config));
@@ -147,13 +190,15 @@ pub fn document_script(h: &mut Hot, key: ViewKey, uri: &str) -> Option<String> {
         .into_iter()
         .map(|s| (s, h.scripts.values(&s.id)))
         .collect();
-    if matching.is_empty() {
-        h.gm_tokens.remove(&key);
-    } else {
+    if !matching.is_empty() {
         let token = random_token();
         let ids = matching.iter().map(|(s, _)| s.id.clone()).collect();
         parts.push(build_injection(&matching, &token, &origin));
-        h.gm_tokens.insert(key, (token, ids));
+        // The previous page's token stays valid: a click on a download starts a navigation that
+        // never replaces the page, and its scripts must keep working.
+        let tokens = h.gm_tokens.entry(key).or_default();
+        tokens.insert(0, (token, ids));
+        tokens.truncate(2);
     }
 
     if parts.is_empty() {
@@ -179,7 +224,7 @@ pub fn handle_gm_message(h: &mut Hot, key: ViewKey, json: &serde_json::Value) ->
     let authorised = h
         .gm_tokens
         .get(&key)
-        .is_some_and(|(token, ids)| token == msg.token() && ids.iter().any(|i| i == msg.script_id()));
+        .is_some_and(|t| t.iter().any(|(token, ids)| token == msg.token() && ids.iter().any(|i| i == msg.script_id())));
     if !authorised {
         tracing::warn!(key, "rejected userscript message with invalid token");
         return GmAction::None;
@@ -214,15 +259,27 @@ pub struct Fetched {
     pub requires: String,
 }
 
+/// Where a script came from, which decides what its `@require` lines may name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Origin {
+    /// A link or an update: everything comes over HTTPS. A `file:` address here would read
+    /// the user's files, or make Windows sign in to someone else's file server.
+    Web,
+    /// A file the user picked.
+    Local,
+}
+
 /// Downloads a script from `url`, trying repository-page rewrites and mirrors in order.
-fn fetch_script_text(url: &str) -> Result<(String, String), String> {
+///
+/// `from` says who asked: only a script the user picked on this PC may read other local files.
+fn fetch_script_text(url: &str, from: Origin) -> Result<(String, String), String> {
     let candidates = mizu_userscripts::install_candidates(url);
     if candidates.is_empty() {
         return Err("unsupported link".into());
     }
     let mut last_err = String::new();
     for c in &candidates {
-        match fetch(c) {
+        match fetch(c, from) {
             Ok(text) if text.contains("==UserScript==") => return Ok((c.clone(), text)),
             Ok(_) => last_err = "the page does not contain a userscript".into(),
             Err(e) => last_err = e,
@@ -231,11 +288,11 @@ fn fetch_script_text(url: &str) -> Result<(String, String), String> {
     Err(last_err)
 }
 
-fn fetch_requires(meta: &ScriptMeta) -> Result<String, String> {
+fn fetch_requires(meta: &ScriptMeta, from: Origin) -> Result<String, String> {
     let mut requires = String::new();
     for req in &meta.requires {
-        let (_, text) = fetch_script_text(req)
-            .or_else(|_| fetch(req).map(|t| (req.clone(), t)))
+        let (_, text) = fetch_script_text(req, from)
+            .or_else(|_| fetch(req, from).map(|t| (req.clone(), t)))
             .map_err(|e| format!("@require {req}: {e}"))?;
         requires.push_str(&text);
         requires.push_str("\n;\n");
@@ -246,14 +303,18 @@ fn fetch_requires(meta: &ScriptMeta) -> Result<String, String> {
 /// Downloads userscripts (and their `@require` libraries) from several links on a worker.
 /// A file containing several scripts back to back yields several entries.
 pub fn fetch_for_install(key: Option<ViewKey>, urls: Vec<String>, sender: WorkerSender) {
+    fetch_all(key, urls, Origin::Web, sender);
+}
+
+fn fetch_all(key: Option<ViewKey>, urls: Vec<String>, from: Origin, sender: WorkerSender) {
     std::thread::spawn(move || {
         let mut items = Vec::new();
         let mut failures = Vec::new();
         for url in urls.into_iter().filter(|u| !u.trim().is_empty()).take(50) {
-            match fetch_script_text(url.trim()) {
+            match fetch_script_text(url.trim(), from) {
                 Ok((resolved, text)) => {
                     for source in mizu_userscripts::split_scripts(&text) {
-                        match ScriptMeta::parse(&source).map_err(|e| e.to_string()).and_then(|m| fetch_requires(&m)) {
+                        match ScriptMeta::parse(&source).map_err(|e| e.to_string()).and_then(|m| fetch_requires(&m, from)) {
                             Ok(requires) => items.push(Fetched { url: resolved.clone(), source, requires }),
                             Err(e) => failures.push((url.clone(), e)),
                         }
@@ -272,7 +333,7 @@ pub fn read_files_for_install(key: Option<ViewKey>, paths: Vec<String>, sender: 
         .into_iter()
         .filter_map(|p| url::Url::from_file_path(&p).ok().map(|u| u.to_string()))
         .collect();
-    fetch_for_install(key, urls, sender);
+    fetch_all(key, urls, Origin::Local, sender);
 }
 
 /// Checks scripts for newer versions and downloads the ones that changed.
@@ -283,7 +344,7 @@ pub fn check_updates(checks: Vec<mizu_userscripts::UpdateCheck>, reply: Option<(
         let mut failed = 0;
         for c in checks {
             let result = (|| -> Result<Option<Fetched>, String> {
-                let (_, head) = fetch_script_text(&c.check_url)?;
+                let (_, head) = fetch_script_text(&c.check_url, Origin::Web)?;
                 let remote = ScriptMeta::parse(&head).map_err(|e| e.to_string())?;
                 if mizu_userscripts::compare_versions(&remote.version, &c.version) != std::cmp::Ordering::Greater {
                     return Ok(None);
@@ -291,13 +352,13 @@ pub fn check_updates(checks: Vec<mizu_userscripts::UpdateCheck>, reply: Option<(
                 let (url, source) = if c.check_url == c.download_url {
                     (c.download_url.clone(), head)
                 } else {
-                    fetch_script_text(&c.download_url)?
+                    fetch_script_text(&c.download_url, Origin::Web)?
                 };
                 let meta = ScriptMeta::parse(&source).map_err(|e| e.to_string())?;
                 if meta.identity() != format!("{}::{}", remote.namespace, remote.name) && meta.name != c.name {
                     return Err("downloaded script does not match the installed one".into());
                 }
-                let requires = fetch_requires(&meta)?;
+                let requires = fetch_requires(&meta, Origin::Web)?;
                 Ok(Some(Fetched { url, source, requires }))
             })();
             match result {
@@ -318,12 +379,20 @@ pub fn check_updates(checks: Vec<mizu_userscripts::UpdateCheck>, reply: Option<(
     });
 }
 
-fn fetch(url: &str) -> Result<String, String> {
-    if let Some(path) = url.strip_prefix("file:///") {
-        let path = url::Url::parse(url)
-            .ok()
-            .and_then(|u| u.to_file_path().ok())
-            .unwrap_or_else(|| path.into());
+/// The path of a `file:` address on a local drive (never a network share or a device).
+fn local_path(url: &str) -> Option<std::path::PathBuf> {
+    use std::path::{Component, Prefix};
+    let path = url::Url::parse(url).ok()?.to_file_path().ok()?;
+    let on_drive = matches!(path.components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_)));
+    on_drive.then_some(path)
+}
+
+fn fetch(url: &str, from: Origin) -> Result<String, String> {
+    if url.get(..5).is_some_and(|s| s.eq_ignore_ascii_case("file:")) {
+        if from == Origin::Web {
+            return Err("a script from the web may not use files on this PC".into());
+        }
+        let path = local_path(url).ok_or("only files on this PC can be used")?;
         return std::fs::read_to_string(path).map_err(|e| e.to_string());
     }
     let url = if url.starts_with("http://") {
@@ -419,10 +488,6 @@ pub fn on_fp_report(h: &mut Hot, key: ViewKey, value: &serde_json::Value) {
     }
 }
 
-/// Gives pages without any background the `Canvas` colour (it follows their colour scheme),
-/// as a first, lowest-priority rule that the page's own styles override.
-const PAGE_BACKGROUND_SCRIPT: &str = r#"(()=>{const fix=()=>{const d=document.documentElement;if(!d||document.getElementById('__mizu_bg'))return;const none=(e)=>{if(!e)return true;const c=getComputedStyle(e);return(c.backgroundColor==='rgba(0, 0, 0, 0)'||c.backgroundColor==='transparent')&&c.backgroundImage==='none';};if(none(d)&&none(document.body)){const s=document.createElement('style');s.id='__mizu_bg';s.textContent=':root{background-color:Canvas}';(document.head||d).prepend(s);}};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fix,{once:true});else fix();addEventListener('load',fix,{once:true});})();"#;
-
 /// Procedural cosmetic filters, uBlock syntax as parsed by the engine: each filter is a chain of
 /// operators (css-selector, has-text, matches-attr, matches-css[-before|-after], matches-path,
 /// min-text-length, upward, xpath) and an optional action (remove, style, remove-attr,
@@ -455,8 +520,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 /// batches) and adds the CSS Mizu Shield sends back.
 const GENERIC_SCRIPT: &str = r#"(()=>{const T='__MIZU_TOKEN__';const seenC=new Set(),seenI=new Set();let qc=[],qi=[],t=0;
 const post=(m)=>{try{window.chrome.webview.postMessage(m);}catch(e){}};
-let sheet=null;window['__mizuCos_'+T]=(css)=>{if(!css)return;if(!sheet){sheet=document.createElement('style');sheet.setAttribute('data-mizu','shield-generic');(document.head||document.documentElement).appendChild(sheet);}sheet.textContent+=css;};
-const flush=()=>{t=0;if(!qc.length&&!qi.length)return;post({mizu_cosmetic:{token:T,classes:qc.slice(0,1000),ids:qi.slice(0,1000)}});qc=[];qi=[];};
+let sheet=null,made=null,text='';window['__mizuCos_'+T]=(css)=>{if(!css)return;text+=css;if(made)return made.replaceSync(text);if(!sheet){sheet=document.createElement('style');sheet.setAttribute('data-mizu','shield-generic');(document.head||document.documentElement).appendChild(sheet);}sheet.textContent=text;
+// A strict security policy refuses <style>: use a constructed stylesheet there.
+if(!sheet.sheet)try{made=new CSSStyleSheet();made.replaceSync(text);document.adoptedStyleSheets=[...document.adoptedStyleSheets,made];}catch(e){}};
+const flush=()=>{t=0;if(!qc.length&&!qi.length)return;post({mizu_cosmetic:{token:T,classes:qc.splice(0,1000),ids:qi.splice(0,1000)}});if(qc.length||qi.length)t=setTimeout(flush,60);};
 const scan=(root)=>{const all=root.querySelectorAll?root.querySelectorAll('[class],[id]'):[];const add=(e)=>{if(e.id&&!seenI.has(e.id)){seenI.add(e.id);qi.push(e.id);}if(e.classList)for(const c of e.classList)if(!seenC.has(c)){seenC.add(c);qc.push(c);}};if(root.nodeType===1)add(root);for(const e of all)add(e);if((qc.length||qi.length)&&!t)t=setTimeout(flush,60);};
 const start=()=>{scan(document.documentElement);new MutationObserver((ms)=>{for(const m of ms){for(const n of m.addedNodes)if(n.nodeType===1)scan(n);if(m.type==='attributes'&&m.target.nodeType===1)scan(m.target);}}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','id']});};
 if(document.documentElement)start();else document.addEventListener('DOMContentLoaded',start,{once:true});})();"#;
@@ -518,5 +585,28 @@ mod tests {
     fn tokens_are_unique() {
         assert_ne!(random_token(), random_token());
         assert_eq!(random_token().len(), 32);
+    }
+
+    #[test]
+    fn scripts_from_the_web_cannot_read_local_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("secret.user.js");
+        std::fs::write(&file, "// ==UserScript==\n// @name x\n// ==/UserScript==").unwrap();
+        let url = url::Url::from_file_path(&file).unwrap().to_string();
+        assert!(fetch(&url, Origin::Web).is_err());
+        assert!(fetch(&url.replace("file:", "FILE:"), Origin::Web).is_err());
+        assert!(fetch_script_text(&url, Origin::Web).is_err());
+        assert!(fetch(&url, Origin::Local).is_ok());
+        let meta = ScriptMeta { requires: vec![url], ..ScriptMeta::default() };
+        assert!(fetch_requires(&meta, Origin::Web).is_err());
+        assert!(fetch_requires(&meta, Origin::Local).is_ok());
+    }
+
+    #[test]
+    fn network_shares_are_never_opened() {
+        for url in ["file://server/share/a.js", "file://///server/share/a.js", "file:////server/share/a.js", "file:///%5C%5Cserver/share/a.js"] {
+            assert!(local_path(url).is_none(), "{url}");
+        }
+        assert!(local_path("file:///C:/scripts/a.js").is_some());
     }
 }

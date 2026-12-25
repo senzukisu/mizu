@@ -1,0 +1,119 @@
+/* Only for mizu://scripts. What several pages share is in ../shared/pages.css. */
+
+/* ── Scripts ─────────────────────────────────────────────────── */
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: -6px 0 14px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+/* ── Scripts: where a script runs ────────────────────────────── */
+.sites-dialog {
+  width: min(560px, 92vw);
+}
+.site-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.site-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.site-own {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+.site-own code {
+  font: 12px/1.4 var(--font-mono);
+  color: var(--ink-2);
+}
+.site-own code + code::before {
+  content: "·";
+  margin-right: 6px;
+  color: var(--ink-3);
+}
+.site-add {
+  display: flex;
+  gap: 8px;
+}
+.site-add input {
+  flex: 1;
+  min-width: 0;
+}
+.site-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.site-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  animation: chip-in var(--t-med) var(--ease-spring);
+}
+.site-chip .x {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  opacity: 0.7;
+}
+.site-chip .x:hover {
+  opacity: 1;
+  background: var(--accent-soft);
+}
+.site-hint {
+  font-size: 12.5px;
+  margin: 0;
+}
+.site-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  max-width: 100%;
+  padding: 2px 10px 2px 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}

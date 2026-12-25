@@ -218,3 +218,10 @@ pub fn open_with(owner: Option<HWND>, path: &str) {
         let _ = SHOpenWithDialog(owner, &info);
     }
 }
+
+/// Local time for file names: `2026-12-25 01-02-03`.
+pub fn local_stamp() -> String {
+    // SAFETY: only fills a plain struct.
+    let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    format!("{:04}-{:02}-{:02} {:02}-{:02}-{:02}", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
+}

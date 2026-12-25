@@ -1,9 +1,11 @@
 //! New tab shortcuts ("speed dial"): their own list, separate from bookmarks. Tiles can be
 //! grouped into folders (one level: a folder holds links, not other folders).
 
+use crate::history::url_host;
 use crate::{Result, Storage, StorageError, now_ms};
 use rusqlite::params;
 use serde::Serialize;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Shortcut {
@@ -110,6 +112,63 @@ impl Storage {
             }
         }
         Ok(())
+    }
+
+    /// Remembers the icon of a site, if one of the tiles or bookmarks leads there, and forgets
+    /// the icons of other sites. Returns whether anything was stored.
+    pub fn set_site_icon(&self, url: &str, data: &str) -> Result<bool> {
+        const MAX_ICON: usize = 96 * 1024;
+        let Some(host) = url_host(url) else { return Ok(false) };
+        if data.is_empty() || data.len() > MAX_ICON {
+            return Ok(false);
+        }
+        let saved = self.site_icons()?;
+        if saved.get(host).is_some_and(|d| d == data) {
+            return Ok(false);
+        }
+        let (tiles, bookmarks) = (self.shortcuts()?, self.all_bookmarks()?);
+        let hosts: HashSet<&str> = tiles.iter().map(|s| s.url.as_str()).chain(bookmarks.iter().filter_map(|b| b.url.as_deref())).filter_map(url_host).collect();
+        if !hosts.contains(host) {
+            return Ok(false);
+        }
+        let conn = self.conn();
+        for old in saved.keys().filter(|h| !hosts.contains(h.as_str())) {
+            conn.execute("DELETE FROM site_icons WHERE host = ?1", [old])?;
+        }
+        conn.execute(
+            "INSERT INTO site_icons (host, data, updated_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT(host) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+            params![host, data, now_ms()],
+        )?;
+        Ok(true)
+    }
+
+    /// Saved tile icons by host (without "www.").
+    pub fn site_icons(&self) -> Result<HashMap<String, String>> {
+        let mut stmt = self.conn().prepare_cached("SELECT host, data FROM site_icons")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The most visited sites that have no tile yet, one per host.
+    pub fn frequent_sites(&self, limit: usize) -> Result<Vec<(String, String)>> {
+        let shortcuts = self.shortcuts()?;
+        let mut seen: HashSet<String> = shortcuts.iter().filter_map(|s| url_host(&s.url)).map(str::to_owned).collect();
+        let mut out = Vec::new();
+        for e in self.top_sites(200)? {
+            if out.len() >= limit {
+                break;
+            }
+            let Some(host) = url_host(&e.url) else { continue };
+            if !e.url.starts_with("http") || e.visit_count < 2 || !seen.insert(host.to_owned()) {
+                continue;
+            }
+            // The site itself rather than the page that happened to be opened there.
+            let end = e.url.find("://").map_or(0, |i| i + 3);
+            let origin = e.url[end..].find(['/', '?', '#']).map_or(e.url.as_str(), |i| &e.url[..end + i]);
+            out.push((host.to_owned(), format!("{origin}/")));
+        }
+        Ok(out)
     }
 
     /// Moves a shortcut within its level (kept for callers that only reorder).
@@ -219,5 +278,31 @@ mod tests {
         s.move_shortcut_to(b, None, 0).unwrap();
         s.move_shortcut_to(c, None, 0).unwrap();
         assert!(s.shortcuts().unwrap().iter().all(|x| x.id != f2));
+    }
+
+    #[test]
+    fn icons_are_kept_only_for_tiles_and_bookmarks() {
+        let s = Storage::in_memory().unwrap();
+        assert!(!s.set_site_icon("https://example.com/", "data:a").unwrap());
+        let id = s.add_shortcut("Example", "https://www.example.com/start").unwrap();
+        assert!(s.set_site_icon("https://example.com/page", "data:a").unwrap());
+        assert!(!s.set_site_icon("https://example.com/page", "data:a").unwrap(), "unchanged icons are not rewritten");
+        assert_eq!(s.site_icons().unwrap().get("example.com").map(String::as_str), Some("data:a"));
+        s.delete_shortcut(id).unwrap();
+        s.add_shortcut("Other", "https://other.example/").unwrap();
+        s.set_site_icon("https://other.example/", "data:b").unwrap();
+        assert_eq!(s.site_icons().unwrap().len(), 1);
+        s.add_bookmark(1, "Saved", "https://saved.example/a").unwrap();
+        assert!(s.set_site_icon("https://saved.example/", "data:c").unwrap());
+    }
+
+    #[test]
+    fn frequent_sites_skip_tiles_and_single_visits() {
+        let mut s = Storage::in_memory().unwrap();
+        for url in ["https://a.example/x?q=1", "https://a.example/x?q=1", "https://b.example/", "https://b.example/", "https://once.example/"] {
+            s.record_visit(url, "").unwrap();
+        }
+        s.add_shortcut("B", "https://www.b.example/").unwrap();
+        assert_eq!(s.frequent_sites(8).unwrap(), vec![("a.example".to_owned(), "https://a.example/".to_owned())]);
     }
 }

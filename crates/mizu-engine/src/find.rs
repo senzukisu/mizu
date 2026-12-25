@@ -46,11 +46,6 @@ fn report(key: ViewKey, find: &ICoreWebView2Find) {
 }
 
 impl View {
-    /// Whether this engine has the Find API (WebView2 Runtime 120+).
-    pub fn can_find(&self) -> bool {
-        find_of(self).is_some()
-    }
-
     /// Starts a search, highlighting every match and scrolling to the first one. `on_result`
     /// is called on the UI thread whenever the active match or the count changes.
     pub fn find_start(&self, term: &str, case_sensitive: bool, on_result: impl Fn(i32, i32) + 'static) {

@@ -9,14 +9,15 @@
 use crate::app::App;
 use crate::hot::{self, Role};
 use crate::queue;
-use crate::shortcuts::Shortcut;
 use crate::tabs::OpenOptions;
 use mizu_core::ids::{TabId, WindowId};
 use mizu_core::internal::{InternalPage, is_internal_url};
 use mizu_engine::ViewKey;
-use mizu_ui::protocol::{Command, Disposition, Envelope, FlyoutKind, WindowAction};
+use mizu_ui::protocol::{Command, Envelope, FlyoutKind, WindowAction};
 use mizu_ui::Event;
 use serde_json::{Value, json};
+use crate::actions::{commit, open_tabs, post_find_result, with_active_view, reload_tab, zoom, toggle_bookmark, open_url, focus_omnibox, switch_space, move_to_space, preconnect_origin};
+use crate::flyout_data::flyout_data;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Surface {
@@ -46,11 +47,15 @@ pub fn on_message(app: &mut App, key: ViewKey, source: &str, json: &str) {
             // Untrusted web content: userscript channel only.
             let Ok(value) = serde_json::from_str::<Value>(json) else { return };
             if value.get("mizu_pw").is_some() {
-                crate::passwords::on_capture(app, key, &value);
+                crate::passwords::on_capture(app, key, source, &value);
                 return;
             }
             if value.get("mizu_media").is_some() {
-                crate::media::on_report(app, key, &value);
+                crate::media::on_report(app, key, source, &value);
+                return;
+            }
+            if value.get("mizu_pick").is_some() {
+                crate::picker::on_pick(app, key, source, &value);
                 return;
             }
             if value.get("mizu_cosmetic").is_some() {
@@ -82,6 +87,13 @@ pub fn on_message(app: &mut App, key: ViewKey, source: &str, json: &str) {
         return;
     }
     tracing::debug!(?surface, command = ?envelope.command, "ui command");
+    if surface == Surface::Chrome {
+        // The toolbar draws some changes ahead of the browser (switching, moving or closing a
+        // tab): always answer with the real state, even if nothing changed in the end.
+        if let Some(w) = app.window_mut(window) {
+            w.last_state.clear();
+        }
+    }
     crate::internal::set_current_rid(envelope.rid);
     let result = handle(app, window, key, surface, envelope.command);
     crate::internal::set_current_rid(None);
@@ -124,16 +136,16 @@ fn test_later(ms: u32, f: impl FnOnce(&mut App) + 'static) {
     }
 }
 
-fn active_tab(app: &App, window: WindowId) -> Option<TabId> {
+pub fn active_tab(app: &App, window: WindowId) -> Option<TabId> {
     app.window(window).and_then(|w| w.active_tab())
 }
 
-fn tab_id(raw: u64) -> TabId {
+pub fn tab_id(raw: u64) -> TabId {
     TabId(raw)
 }
 
 #[allow(clippy::too_many_lines)]
-fn handle(app: &mut App, window: WindowId, key: ViewKey, surface: Surface, cmd: Command) -> Result<Option<Value>, String> {
+pub fn handle(app: &mut App, window: WindowId, key: ViewKey, surface: Surface, cmd: Command) -> Result<Option<Value>, String> {
     match cmd {
         // ── Surfaces ──────────────────────────────────────────────
         Command::Ready => {
@@ -141,6 +153,7 @@ fn handle(app: &mut App, window: WindowId, key: ViewKey, surface: Surface, cmd: 
             if is_sidebar {
                 if let Some(w) = app.window_mut(window) {
                     w.sidebar_ready = true;
+                    w.last_state.clear();
                     w.layout();
                     w.state_dirty = true;
                 }
@@ -157,6 +170,7 @@ fn handle(app: &mut App, window: WindowId, key: ViewKey, surface: Surface, cmd: 
                             unsafe { std::env::remove_var("MIZU_RETRIED") };
                         }
                         w.chrome_ready = true;
+                        w.last_state.clear();
                         w.layout();
                         w.state_dirty = true;
                         w.reveal();
@@ -656,6 +670,11 @@ fn handle(app: &mut App, window: WindowId, key: ViewKey, surface: Surface, cmd: 
 
         // ── Navigation ───────────────────────────────────────────
         Command::Navigate { input } => {
+            // "/mute" and Enter before the suggestions arrived.
+            if let Some(cmd) = crate::quick::query(&input).filter(|q| !q.is_empty()).and_then(|q| crate::quick::find(&app.settings, q).into_iter().next()) {
+                commit(app, window, key, &cmd.url);
+                return ok();
+            }
             if let Some(url) = crate::omnibox::resolve_input(&app.settings, &input) {
                 app.navigate_active(window, &url);
             }
@@ -696,17 +715,7 @@ fn handle(app: &mut App, window: WindowId, key: ViewKey, surface: Surface, cmd: 
         }
         Command::OmniboxInput { text } => {
             let private = app.window(window).is_some_and(|w| w.private);
-            // Open tabs (other than the one being typed in) of windows of the same kind.
-            let current = app.window(window).and_then(|w| w.active_tab());
-            let open_tabs: Vec<crate::omnibox::OpenTab> = app
-                .windows
-                .iter()
-                .filter(|w| w.private == private && !w.closing)
-                .flat_map(|w| w.strip.tabs().iter().map(move |t| (w.id, t)))
-                .filter(|(_, t)| Some(t.id) != current && !t.url.starts_with("mizu://newtab"))
-                .map(|(w, t)| (w.0, t.id.0, t.title.clone(), t.url.clone()))
-                .collect();
-            let items = crate::omnibox::suggest(&app.settings, app.storage_for(private), &text, &open_tabs);
+            let items = crate::omnibox::suggest(&app.settings, app.storage_for(private), &text, &open_tabs(app, window));
             let anchor = app.window(window).map(|w| w.omnibox_anchor).unwrap_or_default();
             let wants_remote = app.settings.search.remote_suggestions
                 && !private
@@ -760,36 +769,12 @@ fn handle(app: &mut App, window: WindowId, key: ViewKey, surface: Surface, cmd: 
         }
         Command::OmniboxCommit { index } => {
             let url = app.window(window).and_then(|w| w.suggestions.get(index)).map(|s| s.url.clone());
-            if let Some(cmd) = url.as_deref().and_then(|u| u.strip_prefix("mizu-cmd:")) {
-                if let Some(w) = app.window_mut(window) {
-                    w.flyout.hide();
-                    w.suggestions.clear();
-                    w.post_chrome(&Event::FocusContent.to_json());
-                }
-                quick_action(app, window, key, cmd);
-                return ok();
-            }
-            if let Some(result) = url.as_deref().and_then(|u| u.strip_prefix("mizu-calc:")) {
-                if let Some(w) = app.window(window) {
-                    w.post_chrome(&Event::CopyText { text: result.to_owned() }.to_json());
-                }
-            } else if let Some(target) = url.as_deref().and_then(|u| u.strip_prefix("mizu-tab:")) {
-                let ids = target.split_once(':').and_then(|(w, t)| Some((w.parse::<u64>().ok()?, t.parse::<u64>().ok()?)));
-                if let Some((w, t)) = ids {
-                    let wid = mizu_core::ids::WindowId(w);
-                    app.activate_tab(wid, TabId(t));
-                    if wid != window {
-                        if let Some(win) = app.window(wid) {
-                            crate::win::bring_to_front(win.hwnd);
-                        }
-                    }
-                }
-            } else if let Some(url) = url {
-                app.navigate_active(window, &url);
-            }
             if let Some(w) = app.window_mut(window) {
                 w.flyout.hide();
                 w.suggestions.clear();
+            }
+            if let Some(url) = url {
+                commit(app, window, key, &url);
             }
             ok()
         }
@@ -865,6 +850,13 @@ fn handle(app: &mut App, window: WindowId, key: ViewKey, surface: Surface, cmd: 
             }
             ok()
         }
+        Command::BlockElement => {
+            if let Some(w) = app.window_mut(window) {
+                w.flyout.hide();
+            }
+            crate::picker::start(app, window);
+            ok()
+        }
         Command::ShieldToggleSite { enabled } => {
             let host = app.current_url(window).and_then(|u| mizu_core::omnibox::host_of(&u)).map(|h| crate::shield::normalize_host(&h));
             if let Some(host) = host {
@@ -915,10 +907,6 @@ fn handle(app: &mut App, window: WindowId, key: ViewKey, surface: Surface, cmd: 
             ok()
         }
         Command::SystemFonts => Ok(Some(serde_json::to_value(crate::win::font_families()).unwrap_or_default())),
-        Command::MediaList => {
-            let private = app.window(window).is_some_and(|w| w.private);
-            Ok(Some(app.media.to_json(private)))
-        }
         Command::DownloadsOpenFolder => {
             let dir = &app.settings.downloads.directory;
             let dir = if dir.trim().is_empty() { crate::downloads::default_dir() } else { std::path::PathBuf::from(dir) };
@@ -931,555 +919,5 @@ fn handle(app: &mut App, window: WindowId, key: ViewKey, surface: Surface, cmd: 
             ok()
         }
         other => crate::internal::handle_data(app, window, key, other),
-    }
-}
-
-fn flyout_data(app: &App, window: WindowId, kind: FlyoutKind, tab_id: Option<u64>) -> Value {
-    let private = app.window(window).is_some_and(|w| w.private);
-    match kind {
-        FlyoutKind::Downloads => app.downloads.to_json(private),
-        // Its data comes with the request (App::show_page_menu).
-        FlyoutKind::PageMenu => Value::Null,
-        FlyoutKind::GroupMenu => {
-            let g = tab_id.and_then(|id| app.window(window)?.strip.group(id as u32).cloned());
-            let count = tab_id.map(|id| app.window(window).map(|w| w.strip.group_tabs(id as u32).len()).unwrap_or(0)).unwrap_or(0);
-            json!({ "group": g, "count": count, "colors": mizu_tabs::GROUP_COLORS })
-        }
-        FlyoutKind::Media => json!({ "items": app.media.to_json(private), "pause_others": app.settings.media.pause_others }),
-        FlyoutKind::SpaceMenu => {
-            let Some(w) = app.window(window) else { return Value::Null };
-            let spaces: Vec<Value> = w
-                .strip
-                .spaces()
-                .iter()
-                .map(|s| json!({ "id": s.id, "name": s.name, "color": s.color, "icon": s.icon, "count": w.strip.space_tab_count(s.id) }))
-                .collect();
-            json!({ "spaces": spaces, "active": w.strip.active_space(), "colors": mizu_tabs::SPACE_COLORS, "icons": mizu_tabs::SPACE_ICONS })
-        }
-        FlyoutKind::TabMenu => {
-            let tab = tab_id.and_then(|id| app.window(window)?.strip.get(TabId(id)).cloned());
-            let state = tab_id.and_then(|id| app.window(window)?.tabs.get(&TabId(id)));
-            let count = app.window(window).map(|w| w.strip.space_tabs().len()).unwrap_or(0);
-            json!({
-                "id": tab_id,
-                "pinned": tab.as_ref().is_some_and(|t| t.pinned),
-                "group": tab.as_ref().and_then(|t| t.group),
-                "split": app.window(window).and_then(|w| w.split).map(|s| json!([s.left.0, s.right.0])),
-                "groups": app.window(window).map(|w| {
-                    let space = w.strip.active_space();
-                    w.strip.groups().iter().filter(|g| w.strip.tabs().iter().any(|t| t.group == Some(g.id) && t.space == space)).cloned().collect::<Vec<_>>()
-                }).unwrap_or_default(),
-                "space": tab.as_ref().map(|t| t.space),
-                "kids": app.window(window).map_or(0, |w| w.strip.children_count(TabId(tab_id.unwrap_or_default()))),
-                "spaces": app.window(window).map(|w| w.strip.spaces().to_vec()).unwrap_or_default(),
-                "away": tab.as_ref().is_some_and(mizu_tabs::Tab::away_from_pin),
-                "home": tab.as_ref().and_then(|t| t.pinned_url.clone()),
-                "muted": state.is_some_and(|s| s.muted),
-                "count": count,
-                "closed": app.window(window).map(|w| w.strip.closed_tabs().count()).unwrap_or(0),
-                "active": app.window(window).and_then(|w| w.strip.active()).map(|t| t.0) == tab_id,
-                "unloaded": state.is_none_or(|s| s.view.is_none()),
-                "others": app.window(window).map_or(0, |w| w.tabs.iter().filter(|(t, s)| Some(t.0) != tab_id && s.view.is_some() && !s.audible).count()),
-            })
-        }
-        FlyoutKind::BookmarkMenu => {
-            let b = tab_id.and_then(|id| app.storage.bookmark(id as i64).ok());
-            match b {
-                Some(b) => json!({
-                    "id": b.id,
-                    "title": b.title,
-                    "url": b.url,
-                    "folder": b.kind == mizu_storage::BookmarkKind::Folder,
-                    "private": private,
-                }),
-                None => Value::Null,
-            }
-        }
-        FlyoutKind::Shield | FlyoutKind::SiteInfo => {
-            let url = app.current_url(window).unwrap_or_default();
-            let key = active_tab(app, window).map(|t| t.0).unwrap_or_default();
-            let (blocked, top, allowlisted, fp) = hot::with(|h| {
-                (
-                    h.page_blocked.get(&key).copied().unwrap_or(0),
-                    h.stats.top_trackers(5),
-                    crate::shield::allowlisted(&h.allowlist, &url),
-                    h.fp_report.get(&key).map(crate::scripts::FpReport::to_json).unwrap_or_else(|| json!([])),
-                )
-            })
-            .unwrap_or_default();
-            let host = mizu_core::omnibox::host_of(&url).unwrap_or_default();
-            let fp_excepted = app.settings.privacy.fingerprint_exceptions.iter().any(|h| crate::https::site(h) == crate::https::site(&host));
-            let origin = mizu_core::omnibox::origin_of(&url).unwrap_or_default();
-            let permissions: Vec<Value> = if private {
-                Vec::new()
-            } else {
-                app.storage
-                    .all_permissions()
-                    .unwrap_or_default()
-                    .into_iter()
-                    .filter(|p| p.origin == origin)
-                    .map(|p| json!({ "kind": p.kind, "state": p.state }))
-                    .collect()
-            };
-            json!({
-                "url": url,
-                "host": mizu_core::omnibox::host_of(&url).unwrap_or_default(),
-                "origin": origin,
-                "secure": url.starts_with("https://"),
-                "blocked": blocked,
-                "enabled": app.settings.privacy.content_blocking && !allowlisted,
-                "global": app.settings.privacy.content_blocking,
-                "tracking_prevention": app.settings.privacy.tracking_prevention,
-                "top": top,
-                "permissions": permissions,
-                "private": private,
-                "fp_level": if fp_excepted { "off" } else { app.settings.privacy.fingerprinting.as_str() },
-                "fp_excepted": fp_excepted,
-                "fp": fp,
-            })
-        }
-        FlyoutKind::Bookmark => {
-            let url = app.current_url(window).unwrap_or_default();
-            let bm = app.storage.find_bookmark_by_url(&url).ok().flatten();
-            let folders: Vec<Value> = app
-                .storage
-                .all_bookmarks()
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|b| b.kind == mizu_storage::BookmarkKind::Folder)
-                .map(|b| json!({ "id": b.id, "title": b.title, "parent": b.parent_id }))
-                .collect();
-            json!({ "bookmark": bm, "folders": folders })
-        }
-        FlyoutKind::Menu => {
-            let zoom = app.window(window).and_then(|w| w.active_tab().and_then(|t| w.tabs.get(&t))).map(|t| t.zoom).unwrap_or(1.0);
-            json!({
-                "private": private,
-                "zoom": (zoom * 100.0).round(),
-                "zoom_default": app.settings.appearance.zoom_percent,
-                "fullscreen": app.window(window).is_some_and(|w| w.fullscreen.browser),
-                "devtools": app.settings.advanced.developer_tools,
-                "bookmarks_bar": app.settings.appearance.show_bookmarks_bar,
-            })
-        }
-        FlyoutKind::Logins => crate::passwords::logins_flyout_data(app, window),
-        FlyoutKind::Omnibox | FlyoutKind::Permission | FlyoutKind::Confirm | FlyoutKind::SavePassword => Value::Null,
-    }
-}
-
-/// Runs an address-bar quick action ("> mute all tabs" and so on).
-fn quick_action(app: &mut App, window: WindowId, key: ViewKey, id: &str) {
-    let active = app.window(window).and_then(|w| w.active_tab()).map(|t| t.0);
-    let run = |app: &mut App, cmd: Command| {
-        let _ = handle(app, window, key, Surface::Chrome, cmd);
-    };
-    let open = |app: &mut App, page: InternalPage| open_internal(app, window, page);
-    match id {
-        "clear-site" => run(app, Command::SiteDataClear),
-        "mute-all" | "unmute-all" => {
-            let muted = id == "mute-all";
-            let ids: Vec<u64> = app.window(window).map(|w| w.strip.tabs().iter().map(|t| t.id.0).collect()).unwrap_or_default();
-            for t in ids {
-                run(app, Command::MuteTab { id: t, muted });
-            }
-        }
-        "unload-others" => {
-            if let Some(t) = active {
-                run(app, Command::DiscardTab { id: t, others: true });
-            }
-        }
-        "close-others" => {
-            if let Some(t) = active {
-                run(app, Command::CloseOtherTabs { id: t });
-            }
-        }
-        "group-tab" => {
-            if let Some(t) = active {
-                run(app, Command::GroupCreate { tab: t });
-            }
-        }
-        "private" => run_shortcut(app, window, Shortcut::NewPrivateWindow),
-        "bookmarks-bar" => run_shortcut(app, window, Shortcut::ToggleBookmarksBar),
-        "find" => run_shortcut(app, window, Shortcut::Find),
-        "settings" => open(app, InternalPage::Settings),
-        "history" => open(app, InternalPage::History),
-        "downloads" => open(app, InternalPage::Downloads),
-        "bookmarks" => open(app, InternalPage::Bookmarks),
-        "passwords" => open(app, InternalPage::Passwords),
-        "import" => open(app, InternalPage::Import),
-        "welcome" => open(app, InternalPage::Welcome),
-        _ => {}
-    }
-}
-
-/// Sends a find result to the window's chrome (runs from engine callbacks).
-fn post_find_result(window: WindowId, active: i32, count: i32) {
-    queue::with_app(move |a| {
-        if let Some(w) = a.window(window) {
-            w.post_chrome(&Event::FindResult { active, count }.to_json());
-        }
-    });
-}
-
-fn with_active_view(app: &App, window: WindowId, f: impl FnOnce(ViewKey, &mizu_engine::View)) {
-    if let Some(w) = app.window(window) {
-        if let Some(t) = w.active_tab() {
-            if let Some(v) = w.tabs.get(&t).and_then(|s| s.view.as_ref()) {
-                f(t.0, v);
-            }
-        }
-    }
-}
-
-fn reload_tab(app: &mut App, window: WindowId, tab: TabId, bypass: bool) {
-    let Some(w) = app.window_mut(window) else { return };
-    let url = w.strip.get(tab).map(|t| t.url.clone()).unwrap_or_default();
-    let Some(state) = w.tabs.get_mut(&tab) else { return };
-    match &state.view {
-        Some(v) if state.crashed => {
-            state.crashed = false;
-            crate::tabs::load(tab.0, v, &url);
-        }
-        Some(v) => {
-            if is_internal_url(&url) {
-                hot::allow_internal(tab.0);
-            }
-            v.reload(bypass);
-        }
-        None => {
-            state.pending_url = Some(url);
-            app.ensure_view(window, tab);
-        }
-    }
-}
-
-fn zoom(app: &mut App, window: WindowId, delta: i32) {
-    const STEPS: [f64; 13] = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
-    // Reset goes back to the default zoom from Settings, not to 100%.
-    let default = f64::from(app.settings.appearance.zoom_percent) / 100.0;
-    with_active_view(app, window, |_, v| {
-        let current = v.zoom();
-        let next = match delta.signum() {
-            0 => default,
-            1 => STEPS.iter().copied().find(|s| *s > current + 0.001).unwrap_or(3.0),
-            _ => STEPS.iter().rev().copied().find(|s| *s < current - 0.001).unwrap_or(0.25),
-        };
-        v.set_zoom(next);
-    });
-}
-
-fn toggle_bookmark(app: &mut App, window: WindowId) {
-    let Some(w) = app.window(window) else { return };
-    if w.private {
-        return;
-    }
-    let Some(tab) = w.active_tab() else { return };
-    let Some(t) = w.strip.get(tab) else { return };
-    let (url, title) = (t.url.clone(), t.title.clone());
-    if url.is_empty() || url.starts_with("mizu://newtab") {
-        return;
-    }
-    let existing = app.storage.find_bookmark_by_url(&url).ok().flatten();
-    if existing.is_none() {
-        let title = if title.is_empty() { url.clone() } else { title };
-        // The remembered folder may have been deleted since; fall back to "Other bookmarks".
-        let folder = app.last_bookmark_folder;
-        if app.storage.add_bookmark(folder, &title, &url).is_err() {
-            app.last_bookmark_folder = mizu_storage::OTHER_BOOKMARKS_ID;
-            let _ = app.storage.add_bookmark(mizu_storage::OTHER_BOOKMARKS_ID, &title, &url);
-        }
-    }
-    app.bookmarks_bar = None;
-    if let Some(w) = app.window_mut(window) {
-        w.state_dirty = true;
-    }
-    for w in &mut app.windows {
-        w.state_dirty = true;
-    }
-}
-
-pub fn open_url(app: &mut App, window: WindowId, url: String, disposition: Disposition) {
-    let Some(url) = crate::omnibox::resolve_input(&app.settings, &url) else { return };
-    // App windows (the welcome tour) show one page: everything else goes to the browser.
-    if app.window(window).is_some_and(|w| w.app) {
-        let target = match app.main_window(false) {
-            Some(w) => w,
-            None => app.new_window(false, Some(Vec::new())),
-        };
-        app.open_tab(target, url, OpenOptions::foreground());
-        if let Some(w) = app.window(target) {
-            crate::win::bring_to_front(w.hwnd);
-        }
-        return;
-    }
-    match disposition {
-        Disposition::Current => app.navigate_active(window, &url),
-        Disposition::NewTab => {
-            app.open_tab(window, url, OpenOptions { activate: true, popup: false, load_now: true, adjacent: true, parent: None });
-        }
-        Disposition::Background => {
-            app.open_tab(window, url, OpenOptions::background());
-        }
-        Disposition::NewWindow => {
-            app.new_window(false, Some(vec![url]));
-        }
-        Disposition::PrivateWindow => {
-            app.new_window(true, Some(vec![url]));
-        }
-    }
-}
-
-fn focus_omnibox(app: &App, window: WindowId) {
-    if let Some(w) = app.window(window) {
-        if let Some(c) = &w.chrome {
-            c.focus();
-        }
-        w.post_chrome(&Event::FocusOmnibox.to_json());
-    }
-}
-
-fn open_internal(app: &mut App, window: WindowId, page: InternalPage) {
-    // Reuse an existing tab showing the page.
-    let existing = app.window(window).and_then(|w| {
-        w.strip.tabs().iter().find(|t| InternalPage::from_url(&t.url) == Some(page)).map(|t| t.id)
-    });
-    match existing {
-        Some(t) => app.activate_tab(window, t),
-        None => {
-            let reuse_newtab = app.current_url(window).is_some_and(|u| u.starts_with("mizu://newtab"));
-            if reuse_newtab {
-                app.navigate_active(window, &page.url());
-            } else {
-                app.open_tab(window, page.url(), OpenOptions { activate: true, popup: false, load_now: true, adjacent: true, parent: None });
-            }
-        }
-    }
-}
-
-pub fn run_shortcut(app: &mut App, window: WindowId, s: Shortcut) {
-    // App windows (the welcome tour) have no tabs or toolbar: only zoom, Esc and full screen.
-    if app.window(window).is_some_and(|w| w.app)
-        && !matches!(s, Shortcut::ZoomIn | Shortcut::ZoomOut | Shortcut::ZoomReset | Shortcut::Escape | Shortcut::Fullscreen)
-    {
-        return;
-    }
-    match s {
-        Shortcut::NewTab => {
-            app.open_tab(window, InternalPage::NewTab.url(), OpenOptions::foreground());
-            focus_omnibox(app, window);
-        }
-        Shortcut::NewWindow => {
-            app.new_window(false, None);
-        }
-        Shortcut::NewPrivateWindow => {
-            app.new_window(true, None);
-        }
-        Shortcut::CloseTab => {
-            if let Some(t) = active_tab(app, window) {
-                app.close_tab(window, t);
-            }
-        }
-        Shortcut::ReopenClosedTab => app.reopen_closed_tab(window),
-        Shortcut::NextTab | Shortcut::PrevTab => {
-            let next = app.window(window).and_then(|w| w.strip.cycle(s == Shortcut::NextTab));
-            if let Some(t) = next {
-                app.activate_tab(window, t);
-            }
-        }
-        Shortcut::SelectTab(n) => {
-            let t = app.window(window).and_then(|w| w.strip.by_shortcut(n));
-            if let Some(t) = t {
-                app.activate_tab(window, t);
-            }
-        }
-        Shortcut::FocusOmnibox => focus_omnibox(app, window),
-        Shortcut::Reload | Shortcut::HardReload => {
-            if let Some(t) = active_tab(app, window) {
-                reload_tab(app, window, t, s == Shortcut::HardReload);
-            }
-        }
-        Shortcut::Back => with_active_view(app, window, |key, v| {
-            hot::allow_internal(key);
-            v.go_back();
-        }),
-        Shortcut::Forward => with_active_view(app, window, |key, v| {
-            hot::allow_internal(key);
-            v.go_forward();
-        }),
-        Shortcut::Home => {
-            let home = app.settings.general.home_page.clone();
-            app.navigate_active(window, &home);
-        }
-        Shortcut::BookmarkPage => toggle_bookmark(app, window),
-        Shortcut::ToggleBookmarksBar => {
-            app.settings.appearance.show_bookmarks_bar = !app.settings.appearance.show_bookmarks_bar;
-            app.persist_settings();
-            app.apply_settings_to_surfaces();
-        }
-        Shortcut::History => open_internal(app, window, InternalPage::History),
-        Shortcut::Downloads => open_internal(app, window, InternalPage::Downloads),
-        Shortcut::Bookmarks => open_internal(app, window, InternalPage::Bookmarks),
-        Shortcut::ClearData => {
-            let url = "mizu://settings/#privacy".to_owned();
-            app.open_tab(window, url, OpenOptions::foreground());
-        }
-        Shortcut::Fullscreen => {
-            if let Some(w) = app.window_mut(window) {
-                if w.fullscreen.element {
-                    w.set_fullscreen(Some(false), Some(false));
-                } else {
-                    let on = !w.fullscreen.browser;
-                    w.set_fullscreen(Some(on), None);
-                }
-            }
-        }
-        Shortcut::Escape => {
-            if let Some(w) = app.window_mut(window) {
-                w.flyout.hide();
-            }
-            queue::with_app(move |a| {
-                if let Some(v) = a.window(window).and_then(|w| w.active_view()) {
-                    v.focus();
-                }
-            });
-        }
-        Shortcut::ZoomIn => zoom(app, window, 1),
-        Shortcut::ZoomOut => zoom(app, window, -1),
-        Shortcut::ZoomReset => zoom(app, window, 0),
-        Shortcut::MediaToggle | Shortcut::MediaNext | Shortcut::MediaPrev => {
-            let private = app.window(window).is_some_and(|w| w.private);
-            if let Some(key) = app.media_current(private) {
-                let cmd = match s {
-                    Shortcut::MediaNext => "next",
-                    Shortcut::MediaPrev => "prev",
-                    _ => "toggle",
-                };
-                crate::media::control(key, cmd, None);
-            }
-        }
-        Shortcut::Find | Shortcut::FindNext | Shortcut::FindPrev => {
-            let step = match s {
-                Shortcut::FindNext => Some(true),
-                Shortcut::FindPrev => Some(false),
-                _ => None,
-            };
-            if let Some(w) = app.window(window) {
-                if let Some(c) = &w.chrome {
-                    c.focus();
-                }
-                w.post_chrome(&Event::FindShow { step }.to_json());
-            }
-        }
-    }
-}
-
-/// Shows another space: its last active tab, or a new tab when it has none.
-fn switch_space(app: &mut App, window: WindowId, id: u32) {
-    let Some(w) = app.window_mut(window) else { return };
-    if w.strip.active_space() == id && w.active_tab().and_then(|t| w.strip.get(t)).is_some_and(|t| t.space == id) {
-        return;
-    }
-    let target = w.strip.space_last_tab(id);
-    if !w.strip.set_active_space(id) {
-        return;
-    }
-    w.state_dirty = true;
-    match target {
-        Some(t) => app.activate_tab(window, t),
-        None => {
-            app.open_tab(window, InternalPage::NewTab.url(), OpenOptions::foreground());
-        }
-    }
-    app.session_dirty = true;
-}
-
-/// Moves a tab to another space. When it was the tab on screen, the current space's previous
-/// tab takes its place (or a new tab, if the space is now empty).
-fn move_to_space(app: &mut App, window: WindowId, tab: TabId, space: u32) {
-    let Some(w) = app.window_mut(window) else { return };
-    let was_active = w.active_tab() == Some(tab);
-    if w.split.is_some_and(|s| s.left == tab || s.right == tab) {
-        w.split = None;
-    }
-    let next = w.strip.move_to_space(tab, space);
-    w.state_dirty = true;
-    if !was_active {
-        return;
-    }
-    match next {
-        Some(n) => {
-            if let Some(v) = w.tabs.get(&tab).and_then(|s| s.view.clone()) {
-                v.set_visible(false);
-            }
-            // The strip already points at `n`; show its view.
-            app.activate_tab(window, n);
-        }
-        None => {
-            app.open_tab(window, InternalPage::NewTab.url(), OpenOptions::foreground());
-        }
-    }
-    if let Some(w) = app.window(window) {
-        w.layout();
-    }
-}
-
-/// Opens a connection (DNS, TCP, TLS) to `origin` from the window's hidden spare view, so the
-/// page starts sooner when the address is entered. Each origin once per window (recently).
-fn preconnect_origin(w: &mut crate::window::BrowserWindow, origin: &str) {
-    if w.preconnected.iter().any(|o| o == origin) {
-        return;
-    }
-    let Some(spare) = &w.spare else { return };
-    let Ok(href) = serde_json::to_string(origin) else { return };
-    spare.execute_script(&format!(
-        "(()=>{{const d=document;const add=(r)=>{{const l=d.createElement('link');l.rel=r;l.href={href};(d.head||d.documentElement||d).appendChild(l);}};add('dns-prefetch');add('preconnect');}})()"
-    ));
-    w.preconnected.push(origin.to_owned());
-    if w.preconnected.len() > 16 {
-        w.preconnected.remove(0);
-    }
-}
-
-fn page_menu_json(items: &[mizu_engine::PageMenuItem]) -> Value {
-    Value::Array(
-        items
-            .iter()
-            .map(|i| {
-                json!({
-                    "id": i.id,
-                    "label": i.label,
-                    "name": i.name,
-                    "kind": match i.kind {
-                        mizu_engine::PageMenuKind::Command => "command",
-                        mizu_engine::PageMenuKind::Check => "check",
-                        mizu_engine::PageMenuKind::Radio => "radio",
-                        mizu_engine::PageMenuKind::Separator => "separator",
-                        mizu_engine::PageMenuKind::Submenu => "submenu",
-                    },
-                    "checked": i.checked,
-                    "enabled": i.enabled,
-                    "shortcut": i.shortcut,
-                    "children": page_menu_json(&i.children),
-                })
-            })
-            .collect(),
-    )
-}
-
-impl App {
-    /// Shows a page's context menu in Mizu's style at the point it was requested.
-    pub fn show_page_menu(&mut self, window: WindowId, tab: TabId, x: i32, y: i32, items: &[mizu_engine::PageMenuItem], menu: mizu_engine::PageMenu) {
-        let Some(w) = self.window(window) else { return };
-        let rect = w.tab_rect(tab);
-        let scale = crate::win::dpi_scale(w.hwnd);
-        let anchor = mizu_ui::protocol::Anchor {
-            x: f64::from(rect.left + x) / scale,
-            y: f64::from(rect.top + y) / scale,
-            width: 1.0,
-            height: 1.0,
-        };
-        let data = json!({ "items": page_menu_json(items) });
-        self.page_menu = Some((window, menu, std::time::Instant::now()));
-        self.show_flyout(window, FlyoutKind::PageMenu, anchor, data, None);
     }
 }

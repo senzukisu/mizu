@@ -11,10 +11,32 @@ use windows_core::HSTRING;
 
 /// Schemes that have been abused to run code or reach local files.
 pub fn is_dangerous(uri: &str) -> bool {
-    let lower = uri.to_ascii_lowercase();
-    ["ms-msdt:", "search-ms:", "ms-officecmd:", "ms-cxh", "shell:", "file:", "javascript:", "vbscript:", "ms-appinstaller:"]
-        .iter()
-        .any(|p| lower.starts_with(p))
+    const BLOCKED: [&str; 27] = [
+        "ms-msdt", "search-ms", "search", "ms-officecmd", "ms-appinstaller", "shell", "file", "javascript", "vbscript", "data",
+        "ms-its", "its", "mk", "ms-help", "hcp", "res", "ldap", "jar", "ie.http", "ie.https", "view-source", "vnd.ms.radio",
+        "afp", "disk", "disks", "nntp", "smb",
+    ];
+    // Something that does not even parse as a scheme is not worth handing to Windows.
+    let Some(scheme) = scheme_of(uri) else { return true };
+    scheme.starts_with("ms-cxh") || BLOCKED.contains(&scheme.as_str())
+}
+
+/// Longer addresses are refused: old handlers copy them into fixed buffers.
+const MAX_URI: usize = 2048;
+
+/// The address as it is handed to another program. Its command line usually reads
+/// `app.exe "%1"`, so a quote or a space from a web page could add arguments of its own:
+/// everything that is not a plain URL character is percent-encoded.
+pub fn escape(uri: &str) -> Option<String> {
+    let mut out = String::with_capacity(uri.len());
+    for b in uri.bytes() {
+        if b.is_ascii_alphanumeric() || b"!#$&'()*+,/:;=?@[]_~-.%".contains(&b) {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    (out.len() <= MAX_URI).then_some(out)
 }
 
 pub fn scheme_of(uri: &str) -> Option<String> {
@@ -57,7 +79,10 @@ pub fn app_name(scheme: &str) -> Option<String> {
 }
 
 pub fn launch(uri: &str) {
-    crate::win::shell_open(uri);
+    match escape(uri) {
+        Some(safe) if !is_dangerous(&safe) => crate::win::shell_open(&safe),
+        _ => tracing::warn!(len = uri.len(), "refused to hand a link to another app"),
+    }
 }
 
 impl App {
@@ -102,5 +127,16 @@ mod tests {
         assert!(is_dangerous("ms-msdt:/id PCWDiagnostic"));
         assert!(is_dangerous("SEARCH-MS:query=x"));
         assert!(!is_dangerous("tg://resolve?domain=x"));
+        assert!(is_dangerous("search:query=x&crumb=location:\\\\evil"));
+        assert!(is_dangerous("ms-cxh-full://0"));
+        assert!(is_dangerous("no scheme"));
+    }
+
+    #[test]
+    fn a_link_cannot_add_arguments_to_the_program() {
+        assert_eq!(escape("steam://run/1\" -evil \"").as_deref(), Some("steam://run/1%22%20-evil%20%22"));
+        assert_eq!(escape("mailto:a@b.c?subject=Hi%20there").as_deref(), Some("mailto:a@b.c?subject=Hi%20there"));
+        assert_eq!(escape("tg:\\\\x").as_deref(), Some("tg:%5C%5Cx"));
+        assert!(escape(&format!("x:{}", "a".repeat(3000))).is_none());
     }
 }

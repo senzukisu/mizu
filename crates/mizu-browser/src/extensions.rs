@@ -351,8 +351,8 @@ fn proto_fields(buf: &[u8]) -> Vec<(u64, &[u8])> {
             }
             2 => {
                 let Some(len) = varint(buf, &mut pos) else { break };
-                let end = pos + len as usize;
-                let Some(data) = buf.get(pos..end) else { break };
+                let end = usize::try_from(len).ok().and_then(|l| pos.checked_add(l));
+                let Some((end, data)) = end.and_then(|e| Some((e, buf.get(pos..e)?))) else { break };
                 out.push((tag >> 3, data));
                 pos = end;
             }
@@ -371,7 +371,7 @@ fn crx3_public_key(bytes: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
     let len = u32::from_le_bytes(bytes[8..12].try_into().ok()?) as usize;
-    let header = bytes.get(12..12 + len)?;
+    let header = bytes.get(12..len.checked_add(12)?)?;
     let fields = proto_fields(header);
     let crx_id: Option<Vec<u8>> = fields
         .iter()
@@ -401,7 +401,7 @@ fn finish_prepare(result: Result<(), String>, dest: PathBuf) -> Result<PathBuf, 
     }
     // Some archives contain a single top-level folder.
     let root = if dest.join("manifest.json").exists() {
-        dest.clone()
+        dest
     } else {
         let mut dirs = std::fs::read_dir(&dest).map_err(|e| e.to_string())?.flatten().filter(|e| e.path().is_dir());
         match (dirs.next(), dirs.next()) {
@@ -427,15 +427,15 @@ fn strip_crx_header(bytes: &[u8]) -> Result<&[u8], String> {
     let version = u32::from_le_bytes(bytes[4..8].try_into().map_err(|_| "bad header")?);
     let header_len = u32::from_le_bytes(bytes[8..12].try_into().map_err(|_| "bad header")?) as usize;
     let start = match version {
-        3 => 12 + header_len,
+        3 => header_len.checked_add(12),
         2 => {
             // CRX2: key_len at 8, sig_len at 12.
             let sig = u32::from_le_bytes(bytes.get(12..16).ok_or("bad header")?.try_into().map_err(|_| "bad header")?) as usize;
-            16 + header_len + sig
+            header_len.checked_add(sig).and_then(|n| n.checked_add(16))
         }
         _ => return Err(format!("Unsupported CRX version {version}")),
     };
-    bytes.get(start..).ok_or_else(|| "Truncated CRX file".into())
+    start.and_then(|s| bytes.get(s..)).ok_or_else(|| "Truncated CRX file".into())
 }
 
 fn unzip(bytes: &[u8], dest: &Path) -> Result<(), String> {
@@ -530,6 +530,12 @@ mod tests {
         crx.extend(b"PK");
         assert_eq!(strip_crx_header(&crx).unwrap(), b"PK");
         assert!(strip_crx_header(b"PK\x03\x04").is_err());
+        // Lengths taken from a crafted file must not overflow.
+        assert!(proto_fields(&[0x12, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0]).is_empty());
+        let mut bad = b"Cr24".to_vec();
+        bad.extend(3u32.to_le_bytes());
+        bad.extend(u32::MAX.to_le_bytes());
+        assert!(strip_crx_header(&bad).is_err() && crx3_public_key(&bad).is_none());
     }
 
     /// `MIZU_TEST_CRX=<path to a .crx> cargo test -p mizu-browser crx_unpacks -- --ignored`

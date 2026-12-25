@@ -124,13 +124,21 @@ function hostOf(url) {
 
 // ── Helpers for internal pages ──────────────────────────────
 let toastTimer = 0;
-function showToast(message) {
+// `action` ({ label, run }) adds a button, e.g. Undo.
+function showToast(message, action) {
   const el = document.getElementById('toast');
   if (!el) return;
-  el.textContent = message;
+  const hide = () => el.classList.remove('show');
+  el.replaceChildren(message);
+  if (action) {
+    el.append(h('button', { text: action.label, onclick: () => {
+      hide();
+      action.run();
+    } }));
+  }
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+  toastTimer = setTimeout(hide, action ? 6000 : 2800);
 }
 
 function pageHead(title, ...extra) {
@@ -143,6 +151,12 @@ function searchBox(placeholder, onInput) {
   input.addEventListener('input', () => {
     clearTimeout(t);
     t = setTimeout(() => onInput(input.value), 160);
+  });
+  // "/" jumps to the search box, as on many sites.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, dialog')) return;
+    e.preventDefault();
+    input.focus();
   });
   return h('div', { class: 'search' }, icon('search'), input);
 }
@@ -161,10 +175,61 @@ function relativeTime(ms) {
   return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
 }
 
+// Enter in a dialog's field presses its main button.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || e.defaultPrevented || !e.target.matches?.('dialog input:not([type=checkbox])')) return;
+  const go = e.target.closest('dialog').querySelector('.btn.primary');
+  if (!go || go.disabled) return;
+  e.preventDefault();
+  go.click();
+});
+
+// The site's own icon when Mizu has it, else its letter.
+function siteIcon(url, title, data) {
+  if (!data) return letterAvatar(url, title);
+  const img = h('img', { src: data, alt: '', draggable: 'false' });
+  const card = h('div', { class: 'fav img' }, img);
+  // Sites give dark browsers a light icon: that one needs a dark card to be seen.
+  img.addEventListener('load', () => card.classList.toggle('dark', isLight(img)), { once: true });
+  return card;
+}
+function isLight(img) {
+  const size = 16;
+  const ctx = Object.assign(document.createElement('canvas'), { width: size, height: size }).getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, size, size);
+  const px = ctx.getImageData(0, 0, size, size).data;
+  let sum = 0;
+  let seen = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const a = px[i + 3] / 255;
+    sum += a * (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+    seen += a;
+  }
+  return seen > 0 && sum / seen > 200;
+}
+
+// One suggestion, the same under the address bar and on the new tab page.
+const SUG_ICONS = { suggest: 'search', navigate: 'globe', search: 'search', history: 'history', bookmark: 'star', internal: 'drop', tab: 'tabs', calc: 'sliders', command: 'sparkle', engine: 'search' };
+function suggestionRow(s, selected) {
+  const ours = s.kind === 'internal' || s.kind === 'command';
+  const hint = s.kind === 'calc' ? `${s.display} · ${i18n.tr('Enter to copy')}` : s.display;
+  return h('div', { class: `sug k-${s.kind}${selected ? ' sel' : ''}` },
+    icon(s.icon || SUG_ICONS[s.kind] || 'globe'),
+    h('span', { class: 't', text: s.title, translate: ours ? null : 'no' }),
+    s.display && s.display !== s.title ? h('span', { class: 'd', text: hint, translate: s.kind === 'tab' || s.kind === 'search' ? null : 'no' }) : null,
+    s.keys ? h('kbd', { text: s.keys, translate: 'no' }) : null);
+}
+
+/** The letter that stands for a site: "W" for en.wikipedia.org, not "E". */
+function siteLetter(url, title) {
+  const host = hostOf(url);
+  const name = host.split('.').length > 2 ? host.replace(/^([a-z]{2}|m)\./, '') : host;
+  return (name || title || '?').charAt(0).toUpperCase();
+}
 function letterAvatar(url, title) {
   const s = hostOf(url) || title || '?';
   let hash = 0;
   for (const c of s) hash = (hash * 31 + c.charCodeAt(0)) | 0;
   const hue = Math.abs(hash) % 360;
-  return h('div', { class: 'fav', text: s.charAt(0).toUpperCase(), style: { background: `hsl(${hue} 55% 55% / 0.18)`, color: `hsl(${hue} 50% 45%)` } });
+  return h('div', { class: 'fav', text: siteLetter(url, title), style: { background: `hsl(${hue} 55% 55% / 0.18)`, color: `hsl(${hue} 50% 45%)` } });
 }

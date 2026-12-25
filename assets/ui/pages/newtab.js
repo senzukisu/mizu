@@ -1,4 +1,5 @@
-// New tab page: search (with engine switch), shortcut tiles with "+", Shield.
+// New tab page: search with suggestions, quick commands and an engine switch, shortcut tiles
+// with "+", widgets, Shield.
 'use strict';
 
 const main = document.getElementById('main');
@@ -19,8 +20,27 @@ function searchUrl(text) {
   return e ? e.template.replace('{searchTerms}', encodeURIComponent(text).replace(/%20/g, '+')) : null;
 }
 
+// The search box is made once and kept: redrawing the page around it must not lose what is
+// being typed.
+let searchBoxFor = '';
+let searchBoxEl = null;
 function searchForm() {
-  const input = h('input', { type: 'text', autofocus: true, 'aria-label': 'Search or address' });
+  const key = JSON.stringify([(data.engines || []).map((e) => e.id), data.engine_id]);
+  if (!searchBoxEl || searchBoxFor !== key) {
+    const typed = searchBoxEl?.querySelector('input')?.value || '';
+    searchBoxFor = key;
+    searchBoxEl = makeSearchForm(typed);
+  }
+  return searchBoxEl;
+}
+
+document.addEventListener('click', (e) => {
+  if (!searchBoxEl || searchBoxEl.contains(e.target)) return;
+  for (const el of searchBoxEl.querySelectorAll('.nt-engines, .nt-sugs')) el.hidden = true;
+});
+
+function makeSearchForm(typed) {
+  const input = h('input', { type: 'text', autofocus: true, autocomplete: 'off', spellcheck: 'false', value: typed, 'aria-label': 'Search or address' });
   const engines = data.engines || [];
   const current = () => engines.find((e) => e.id === engineId) || { name: data.engine || '' };
   const setPlaceholder = () => (input.placeholder = current().name ? `Search ${current().name} or enter address` : 'Search or address');
@@ -46,17 +66,95 @@ function searchForm() {
   pill.addEventListener('click', (ev) => {
     ev.stopPropagation();
     menu.hidden = !menu.hidden;
+    closeSugs();
+    if (!menu.hidden) (menu.querySelector('.on') || menu.firstElementChild)?.focus();
   });
-  document.addEventListener('click', () => (menu.hidden = true));
+  menu.addEventListener('keydown', (e) => {
+    const items = [...menu.children];
+    const at = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') items[(at + 1) % items.length].focus();
+    else if (e.key === 'ArrowUp') items[(at - 1 + items.length) % items.length].focus();
+    else if (e.key === 'Escape') {
+      menu.hidden = true;
+      pill.focus();
+    } else return;
+    e.preventDefault();
+  });
 
-  const form = h('form', { class: 'nt-search' }, engines.length ? pill : null, input, menu);
+  // Suggestions: the same ones the address bar gives, worked out on this PC.
+  const sugs = h('div', { class: 'nt-sugs', hidden: true });
+  let items = [];
+  let selected = 0;
+  let asked = 0;
+  const otherEngine = () => engineId && data.engine_id && engineId !== data.engine_id;
+  const closeSugs = () => {
+    asked++;
+    items = [];
+    sugs.hidden = true;
+  };
+  const drawSugs = () => {
+    sugs.replaceChildren(...items.map((s, i) => {
+      const row = suggestionRow(s, i === selected);
+      row.addEventListener('mousedown', (e) => e.preventDefault());
+      row.addEventListener('click', () => commit(s));
+      return row;
+    }));
+    sugs.hidden = !items.length;
+    sugs.children[selected]?.scrollIntoView({ block: 'nearest' });
+  };
+  const suggest = async () => {
+    const n = ++asked;
+    const text = input.value;
+    if (!text.trim()) return closeSugs();
+    const list = await mizu.request('newtab_suggest', { text }).catch(() => []);
+    if (n !== asked) return;
+    // With another engine picked, the first row must say what Enter does.
+    items = (list || []).map((s) => (s.kind === 'search' && otherEngine() && s.title === text.trim() ? { ...s, url: searchUrl(text.trim()), display: `Search ${current().name}` } : s));
+    selected = 0;
+    menu.hidden = true;
+    drawSugs();
+  };
+  const commit = (s) => {
+    if (s.url.startsWith('mizu-fill:')) {
+      input.value = s.url.slice(10);
+      input.focus();
+      return suggest();
+    }
+    if (s.url.startsWith('mizu-calc:')) {
+      navigator.clipboard.writeText(s.url.slice(10)).then(() => showToast('Copied'));
+      return closeSugs();
+    }
+    if (!/^https?:|^mizu:\/\//.test(s.url)) input.value = '';
+    closeSugs();
+    mizu.send('newtab_commit', { url: s.url });
+  };
+  input.addEventListener('input', suggest);
+  input.addEventListener('blur', () => setTimeout(closeSugs, 120));
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !sugs.hidden) {
+      e.preventDefault();
+      closeSugs();
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) {
+      e.preventDefault();
+      selected = (selected + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      drawSugs();
+    }
+  });
+  render.openSearch = (text) => {
+    input.value = text;
+    input.focus();
+    suggest();
+  };
+
+  const form = h('form', { class: 'nt-search' }, engines.length ? pill : null, input, menu, sugs);
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
     if (!text) return;
+    if (!sugs.hidden && items[selected]) return commit(items[selected]);
     // A different engine than the default only applies to plain searches.
     const looksLikeUrl = /^[a-z][\w+.-]*:\/\//i.test(text) || (/^[^\s]+\.[a-z]{2,}(\/|$)/i.test(text) && !text.includes(' '));
-    if (engineId && engineId !== data.engine_id && !looksLikeUrl) mizu.send('open_url', { url: searchUrl(text), disposition: 'current' });
+    if (otherEngine() && !looksLikeUrl && !/^[/>@]/.test(text)) mizu.send('open_url', { url: searchUrl(text), disposition: 'current' });
     else mizu.send('navigate', { input: text });
   });
   setTimeout(() => input.focus(), 0);
@@ -66,22 +164,36 @@ function searchForm() {
 function tileDialog(tile, folder = null) {
   const title = h('input', { type: 'text', value: tile ? tile.title : '', placeholder: 'Name' });
   const url = h('input', { type: 'url', value: tile ? tile.url : '', placeholder: 'https://example.com' });
-  const dlg = h('dialog', null, h('h3', { text: tile ? 'Edit shortcut' : 'Add shortcut' }),
+  // Sites opened often that have no tile yet: one click fills the form in.
+  const ideas = h('div', { class: 'nt-ideas', hidden: true });
+  if (!tile) {
+    mizu.request('newtab_frequent').then((list) => {
+      ideas.append(...(list || []).map((s) => h('button', { type: 'button', title: s.url, onclick: () => {
+        title.value = s.title;
+        url.value = s.url;
+        save.focus();
+      } }, letterAvatar(s.url, s.title), h('span', { translate: 'no', text: hostOf(s.url) }))));
+      ideas.hidden = !list?.length;
+    }).catch(() => {});
+  }
+  const save = h('button', { class: 'btn primary', text: 'Save' });
+  const dlg = h('dialog', null, h('h3', { text: tile ? 'Edit shortcut' : 'Add shortcut' }), ideas,
     h('div', { class: 'fields' }, h('label', null, 'Name', title), h('label', null, 'URL', url)),
-    h('div', { class: 'actions' }, h('button', { class: 'btn', text: 'Cancel', onclick: () => dlg.close() }), h('button', { class: 'btn primary', text: 'Save', onclick: async () => {
-      let u = url.value.trim();
-      if (!u) return showToast('Enter an address');
-      if (!/^[a-z][\w+.-]*:/i.test(u)) u = `https://${u}`;
-      const name = title.value.trim() || hostOf(u) || u;
-      try {
-        if (tile) await mizu.request('shortcut_update', { id: tile.id, title: name, url: u });
-        else await mizu.request('shortcut_add', { title: name, url: u, folder });
-        dlg.close();
-        load();
-      } catch (e) {
-        showToast(e.message);
-      }
-    } })));
+    h('div', { class: 'actions' }, h('button', { class: 'btn', text: 'Cancel', onclick: () => dlg.close() }), save));
+  save.addEventListener('click', async () => {
+    let u = url.value.trim();
+    if (!u) return url.focus();
+    if (!/^[a-z][\w+.-]*:\/\//i.test(u)) u = `https://${u}`;
+    const name = title.value.trim() || hostOf(u) || u;
+    try {
+      if (tile) await mizu.request('shortcut_update', { id: tile.id, title: name, url: u });
+      else await mizu.request('shortcut_add', { title: name, url: u, folder });
+      dlg.close();
+      load();
+    } catch (e) {
+      showToast(e.message);
+    }
+  });
   document.body.append(dlg);
   dlg.showModal();
   dlg.addEventListener('close', () => dlg.remove());
@@ -90,6 +202,20 @@ function tileDialog(tile, folder = null) {
 
 const DRAG = 'text/x-mizu-shortcut';
 const tileLabel = (s) => s.title || (s.host || hostOf(s.url) || s.url).replace(/^www\./, '');
+// Removing a tile can be taken back: it returns to its place.
+async function removeTile(s, list, folder) {
+  const index = list.findIndex((x) => x.id === s.id);
+  await mizu.request('shortcut_delete', { id: s.id });
+  await load();
+  showToast('Shortcut removed', {
+    label: 'Undo',
+    run: async () => {
+      const id = await mizu.request('shortcut_add', { title: s.title, url: s.url, folder });
+      if (index >= 0) await mizu.request('shortcut_move', { id, index, into: folder ?? 0 });
+      load();
+    },
+  });
+}
 const act = (iconName, title, fn) => {
   const b = h('button', { class: 'nt-tile-act', title }, icon(iconName, { size: 13 }));
   b.addEventListener('click', (e) => {
@@ -109,7 +235,7 @@ function dropZone(e, el) {
 
 // A link tile. `folder` is the id of the folder it sits in (null at the top level).
 function linkTile(s, list, folder) {
-  const a = h('a', { class: 'nt-tile', href: s.url, title: s.url, translate: 'no', draggable: 'true' }, letterAvatar(s.url, s.title), h('span', { text: tileLabel(s) }));
+  const a = h('a', { class: 'nt-tile', href: s.url, title: s.url, translate: 'no', draggable: 'true' }, siteIcon(s.url, s.title, s.icon), h('span', { text: tileLabel(s) }));
   a.addEventListener('click', (e) => {
     e.preventDefault();
     mizu.send('open_url', { url: s.url, disposition: e.ctrlKey ? 'background' : 'current' });
@@ -122,7 +248,7 @@ function linkTile(s, list, folder) {
   });
   const acts = [act('edit', 'Edit', () => tileDialog(s))];
   if (folder != null) acts.push(act('export', 'Take out of the folder', () => mizu.request('shortcut_move', { id: s.id, index: 999, into: 0 }).then(load)));
-  acts.push(act('close', 'Remove', () => mizu.request('shortcut_delete', { id: s.id }).then(load)));
+  acts.push(act('close', 'Remove', () => removeTile(s, list, folder)));
   a.append(h('div', { class: 'nt-tile-acts' }, ...acts));
   dragTarget(a, s, list, folder);
   return a;
@@ -131,7 +257,7 @@ function linkTile(s, list, folder) {
 // A folder tile: up to four little icons; click to open it.
 function folderTile(f, list) {
   const items = f.items || [];
-  const mini = h('div', { class: 'fav nt-folder-fav' }, ...items.slice(0, 4).map((x) => letterAvatar(x.url, x.title)));
+  const mini = h('div', { class: 'fav nt-folder-fav' }, ...items.slice(0, 4).map((x) => siteIcon(x.url, x.title, x.icon)));
   const a = h('a', { class: 'nt-tile is-folder', href: '#', title: f.title, draggable: 'true' }, mini, h('span', { text: f.title || i18n.tr('Folder') }));
   a.addEventListener('click', (e) => {
     e.preventDefault();
@@ -239,9 +365,13 @@ function render() {
     const hello = i18n.tr(greeting());
     date.textContent = `${data.name ? `${hello}, ${data.name}` : hello} · ${day}`;
   };
-  tick();
-  clearInterval(render.timer);
-  render.timer = setInterval(tick, 10000);
+  // On the minute, not some seconds late.
+  const next = () => {
+    tick();
+    render.timer = setTimeout(next, 60000 - (Date.now() % 60000) + 20);
+  };
+  clearTimeout(render.timer);
+  next();
 
   const content = h('div', { class: 'nt' });
   if (isPrivate) {
@@ -276,17 +406,22 @@ function render() {
   if (!isPrivate && data.engines && (data.recent || data.notes)) {
     content.append(h('div', { class: 'nt-widgets' }, data.recent ? recentWidget() : null, data.notes ? notesWidget() : null));
   }
-  if (!isPrivate && data.engines && data.shield_stats !== false) {
-    const stats = h('a', { class: 'nt-stats', href: '#' }, icon('shield-check', { size: 16 }), h('span', { text: `${Number(data.blocked_lifetime || 0)} ads and trackers blocked by Mizu Shield` }));
-    stats.addEventListener('click', (e) => {
-      e.preventDefault();
-      mizu.send('open_url', { url: 'mizu://shield/', disposition: 'current' });
-    });
-    content.append(stats);
+  if (data.engines) {
+    const foot = h('div', { class: 'nt-foot' });
+    if (!isPrivate && data.shield_stats !== false) {
+      const n = Number(data.blocked_lifetime || 0).toLocaleString(i18n.lang === 'ru' ? 'ru-RU' : 'en-US');
+      foot.append(h('button', { class: 'nt-stats', onclick: () => mizu.send('open_url', { url: 'mizu://shield/', disposition: 'current' }) },
+        icon('shield-check', { size: 16 }), h('span', { text: `${n} ads and trackers blocked by Mizu Shield` })));
+    }
+    foot.append(h('button', { class: 'nt-stats', title: 'Dark theme, mute all tabs, hide an element and more', onclick: () => render.openSearch('/') },
+      h('kbd', { text: '/' }), h('span', { text: 'Quick commands' })));
+    content.append(foot);
   }
   const bg = isPrivate ? 'wave' : data.background || 'wave';
   applyBackground(bg);
+  const typing = searchBoxEl?.contains(document.activeElement) && document.activeElement.matches('input');
   main.replaceChildren(...[content, bg === 'wave' || isPrivate ? h('div', { class: 'nt-wave', 'aria-hidden': 'true' }) : null, !isPrivate && data.engines ? customizeButton() : null].filter(Boolean));
+  if (typing) searchBoxEl.querySelector('input').focus();
 }
 
 // ── Widgets ─────────────────────────────────────────────────
@@ -322,7 +457,7 @@ function recentWidget() {
   const items = data.closed || [];
   if (!items.length) list.append(h('div', { class: 'nt-w-empty', text: 'No closed tabs yet.' }));
   for (const c of items) {
-    const a = h('a', { href: c.url, class: 'nt-recent-row', title: c.url }, letterAvatar(c.url, c.title), h('span', { translate: 'no', text: c.title || hostOf(c.url) || c.url }));
+    const a = h('a', { href: c.url, class: 'nt-recent-row', title: c.url }, siteIcon(c.url, c.title, c.icon), h('span', { translate: 'no', text: c.title || hostOf(c.url) || c.url }));
     a.addEventListener('click', (e) => {
       e.preventDefault();
       mizu.send('open_url', { url: c.url, disposition: e.ctrlKey ? 'background' : 'current' });
@@ -529,6 +664,7 @@ function openCustomize() {
   dlg.addEventListener('close', () => dlg.remove());
   document.body.append(dlg);
   dlg.showModal();
+  dlg.scrollTop = 0;
 }
 
 function load() {
@@ -539,9 +675,10 @@ function load() {
       if (!engineId) engineId = data.engine_id;
       render();
       if (folderView) folderView.refresh();
-      if (location.hash === '#customize') openCustomize();
+      if (location.hash === '#customize' && !load.done) openCustomize();
       const m = /^#folder=(\d+)$/.exec(location.hash);
-      if (m && !folderView) openFolder(Number(m[1]));
+      if (m && !folderView && !load.done) openFolder(Number(m[1]));
+      load.done = true;
     })
     .catch(() => render());
 }
@@ -551,4 +688,14 @@ render();
 bootPage((i) => {
   info = i || {};
   load();
+});
+
+// Back on this tab: tiles, closed tabs and the counter may have changed meanwhile.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && load.done && !document.querySelector('dialog[open]')) load();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, dialog')) return;
+  e.preventDefault();
+  render.openSearch('/');
 });

@@ -24,14 +24,43 @@ pub enum UpdateState {
     /// The installer of a newer version is downloading.
     Downloading { version: String, notes: String, received: u64, total: u64 },
     /// Installer downloaded and verified; ready to install on restart.
-    Ready { version: String, notes: String, #[serde(skip)] path: PathBuf },
+    Ready { version: String, notes: String, #[serde(skip)] installer: Installer },
     Failed { error: String },
 }
 
 pub enum Outcome {
     UpToDate,
     Available { version: String, notes: String },
-    Ready { version: String, notes: String, path: PathBuf },
+    Ready { version: String, notes: String, installer: Installer },
+}
+
+/// A downloaded installer and what the signed manifest says about it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Installer {
+    path: PathBuf,
+    sha256: String,
+    size: u64,
+}
+
+impl Installer {
+    /// Opens the file so that nobody can change it any more, and checks it again: hours can
+    /// pass between the download and the restart. The handle must live until it has started.
+    fn lock_verified(&self) -> Result<std::fs::File, String> {
+        use std::io::Read;
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_SHARE_READ: u32 = 1;
+        let mut file = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(&self.path)
+            .map_err(|e| format!("could not open the update: {e}"))?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+        if bytes.len() as u64 != self.size || !mizu_update::sha256_hex(&bytes).eq_ignore_ascii_case(&self.sha256) {
+            return Err("The downloaded update was changed on disk. Check for updates again.".into());
+        }
+        Ok(file)
+    }
 }
 
 /// Only the copy MizuSetup installed (in the folder the user chose, recorded in the
@@ -79,7 +108,7 @@ fn fetch_manifest(url: &str, sig_url: &str) -> Result<mizu_update::Manifest, Str
     mizu_update::verify(&manifest, &sig).map_err(|e| e.to_string())
 }
 
-fn run(sender: WorkerSender, reply: Option<(ViewKey, u64)>, beta: bool, skipped: String) {
+fn run(sender: WorkerSender, dir: PathBuf, reply: Option<(ViewKey, u64)>, beta: bool, skipped: String) {
     std::thread::Builder::new()
         .name("mizu-update".into())
         .spawn(move || {
@@ -111,9 +140,14 @@ fn run(sender: WorkerSender, reply: Option<(ViewKey, u64)>, beta: bool, skipped:
                 })
                 .map_err(|e| e.to_string())?;
                 mizu_update::check_installer(&installer, &m).map_err(|e| e.to_string())?;
-                let path = std::env::temp_dir().join(format!("MizuSetup-{}.exe", m.version));
+                // In the profile, not in the shared temporary folder; installers of older
+                // updates go.
+                let _ = std::fs::remove_dir_all(&dir);
+                std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+                let path = dir.join("MizuSetup.exe");
                 std::fs::write(&path, &installer).map_err(|e| e.to_string())?;
-                Ok(Outcome::Ready { version: m.version, notes: m.notes, path })
+                let installer = Installer { path, sha256: m.sha256, size: m.size };
+                Ok(Outcome::Ready { version: m.version, notes: m.notes, installer })
             })();
             sender.send(WorkerResult::Update { result, reply });
         })
@@ -131,16 +165,16 @@ impl App {
         }
         self.update = UpdateState::Checking;
         let beta = self.settings.general.update_channel == "beta";
-        run(self.worker.clone(), reply, beta, self.settings.general.skipped_update.clone());
+        run(self.worker.clone(), self.paths.root.join("update"), reply, beta, self.settings.general.skipped_update.clone());
     }
 
     pub fn finish_update_check(&mut self, result: Result<Outcome, String>, reply: Option<(ViewKey, u64)>) {
         self.update = match result {
             Ok(Outcome::UpToDate) => UpdateState::UpToDate { checked_at: mizu_storage::now_ms() },
             Ok(Outcome::Available { version, notes }) => UpdateState::Available { version, notes },
-            Ok(Outcome::Ready { version, notes, path }) => {
+            Ok(Outcome::Ready { version, notes, installer }) => {
                 tracing::info!(version, "update downloaded and verified");
-                UpdateState::Ready { version, notes, path }
+                UpdateState::Ready { version, notes, installer }
             }
             Err(error) => {
                 tracing::warn!(error, "update check failed");
@@ -201,14 +235,24 @@ impl App {
 
     /// Runs the verified installer silently and closes Mizu; the installer relaunches it.
     pub fn install_update(&mut self) -> Result<(), String> {
-        let UpdateState::Ready { path, .. } = &self.update else {
+        let UpdateState::Ready { installer, .. } = &self.update else {
             return Err("No update is ready".into());
+        };
+        let path = installer.path.clone();
+        let locked = match installer.lock_verified() {
+            Ok(f) => f,
+            Err(e) => {
+                tracing::error!(error = %e, "update refused");
+                self.update = UpdateState::Failed { error: e.clone() };
+                return Err(e);
+            }
         };
         let pid = std::process::id().to_string();
         std::process::Command::new(path)
             .args(["/S", "--wait-pid", &pid, "--relaunch"])
             .spawn()
             .map_err(|e| format!("could not start the installer: {e}"))?;
+        drop(locked);
         tracing::info!("installing update; closing Mizu");
         let ids: Vec<_> = self.windows.iter().map(|w| w.id).collect();
         for id in ids {
@@ -239,4 +283,22 @@ pub fn take_failed_update() -> Option<String> {
     let v = std::fs::read_to_string(&p).ok().map(|s| s.trim().chars().take(32).collect::<String>());
     let _ = std::fs::remove_file(&p);
     v.filter(|v| !v.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_installer_changed_on_disk_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("MizuSetup.exe");
+        std::fs::write(&path, b"installer").unwrap();
+        let i = Installer { path: path.clone(), sha256: mizu_update::sha256_hex(b"installer"), size: 9 };
+        let held = i.lock_verified().unwrap();
+        assert!(std::fs::write(&path, b"other").is_err(), "locked while it is being started");
+        drop(held);
+        std::fs::write(&path, b"INSTALLER").unwrap();
+        assert!(i.lock_verified().is_err());
+    }
 }

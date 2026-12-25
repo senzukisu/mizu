@@ -111,11 +111,8 @@ impl Storage {
     pub fn find_bookmark_by_url(&self, url: &str) -> Result<Option<Bookmark>> {
         Ok(self
             .conn()
-            .query_row(
-                &format!("SELECT {COLUMNS} FROM bookmarks WHERE url = ?1 LIMIT 1"),
-                [url],
-                row_to_bookmark,
-            )
+            .prepare_cached(&format!("SELECT {COLUMNS} FROM bookmarks WHERE url = ?1 LIMIT 1"))?
+            .query_row([url], row_to_bookmark)
             .optional()?)
     }
 

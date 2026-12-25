@@ -3,6 +3,7 @@
 
 const main = document.getElementById('main');
 const list = h('section', { class: 'card' });
+let icons = {};
 let query = '';
 let offset = 0;
 let exhausted = false;
@@ -20,14 +21,22 @@ function dayLabel(ms) {
 
 function row(e) {
   const del = h('button', { class: 'icon-btn', title: 'Remove from history' }, icon('trash'));
+  const host = hostOf(e.url);
+  const site = h('button', { class: 'icon-btn', title: 'Remove everything from this site' }, icon('close'));
   const r = h('div', { class: 'list-row' },
-    letterAvatar(e.url, e.title),
+    siteIcon(e.url, e.title, icons[host]),
     h('a', { class: 'main', href: e.url, title: e.url, translate: 'no' }, h('div', { class: 't', text: e.title || e.url }), h('div', { class: 'u', text: e.url })),
     h('span', { class: 'when', text: new Date(e.last_visit).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }),
-    h('div', { class: 'acts' }, del));
+    h('div', { class: 'acts' }, host ? site : null, del));
   r.querySelector('a').addEventListener('click', (ev) => {
     ev.preventDefault();
     mizu.send('open_url', { url: e.url, disposition: ev.ctrlKey || ev.button === 1 ? 'background' : 'current' });
+  });
+  site.addEventListener('click', async () => {
+    if (!confirm(i18n.tr(`Remove every visit to ${host} from history?`))) return;
+    const { removed } = await mizu.request('history_delete_site', { host });
+    showToast(`Pages removed: ${removed}`);
+    load(true);
   });
   del.addEventListener('click', () => mizu.request('history_delete', { id: e.id }).then(() => r.remove()));
   return r;
@@ -92,4 +101,7 @@ main.append(h('div', { class: 'page' }, pageHead('History', searchBox('Search hi
 window.addEventListener('scroll', () => {
   if (window.innerHeight + window.scrollY > document.body.scrollHeight - 400) load(false);
 });
-bootPage(() => load(true));
+bootPage(async () => {
+  icons = await mizu.request('site_icons').catch(() => ({}));
+  load(true);
+});

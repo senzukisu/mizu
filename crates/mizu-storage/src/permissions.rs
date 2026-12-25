@@ -22,11 +22,8 @@ impl Storage {
     pub fn permission(&self, origin: &str, kind: &str) -> Result<Option<PermissionState>> {
         let state: Option<String> = self
             .conn()
-            .query_row(
-                "SELECT state FROM permissions WHERE origin = ?1 AND kind = ?2",
-                params![origin, kind],
-                |r| r.get(0),
-            )
+            .prepare_cached("SELECT state FROM permissions WHERE origin = ?1 AND kind = ?2")?
+            .query_row(params![origin, kind], |r| r.get(0))
             .optional()?;
         Ok(state.map(|s| {
             if s == "allow" {

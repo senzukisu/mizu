@@ -43,11 +43,11 @@ pub fn rebuild(paths: &ProfilePaths, privacy: &PrivacySettings, sender: WorkerSe
                 return;
             }
             let mut changed = false;
-            for sub in store.due_for_update(&subs, force).into_iter().cloned().collect::<Vec<_>>() {
+            for sub in store.due_for_update(&subs, force) {
                 if !is_current(generation) {
                     return;
                 }
-                changed |= store.update_list(&sub).is_ok();
+                changed |= store.update_list(sub).is_ok();
             }
             if store.resources_due(force) {
                 changed |= store.update_resources().is_ok();

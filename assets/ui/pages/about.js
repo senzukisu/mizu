@@ -3,28 +3,20 @@
 
 const main = document.getElementById('main');
 const REPO = 'https://github.com/senzukisu/mizu';
+const SITE = 'https://senzukisu.github.io/mizu/';
 
 // What Mizu does, each tile opening the place where it lives.
 const FEATURES = [
   ['shield-check', 'Mizu Shield', 'Ads and trackers blocked with uBlock Origin–style filter lists.', 'mizu://shield/'],
+  ['eye', 'Fingerprinting defence', 'Sites get slightly different device details, so they cannot follow you by them.', 'mizu://fingerprint/'],
+  ['lock', 'HTTPS-First', 'Sites open over a secure connection when they have one.', 'mizu://settings/#privacy'],
   ['cookie', 'Cookies under control', 'Third-party cookies blocked. See and clear any site\u2019s data from the lock icon.', 'mizu://settings/#privacy'],
   ['key', 'Passwords', 'Logins encrypted with your Windows account, filled from the address bar.', 'mizu://passwords/'],
   ['tabs', 'Side tabs', 'Tabs in a sidebar, with pinned sites as icons that remember their page.', 'mizu://settings/#tabs'],
-  ['external', 'Links to apps', 'Steam, Telegram, Zoom and mail links open their app, after asking you.', 'mizu://settings/#privacy'],
   ['code', 'Mizu Scripts', 'Userscripts per site, with automatic updates.', 'mizu://scripts/'],
   ['puzzle', 'Extensions', 'Chromium extensions from the Chrome Web Store.', 'mizu://settings/#advanced'],
   ['media', 'Picture in picture', 'Pop any video into a floating window and switch videos there.', 'mizu://settings/#media'],
-  ['private', 'Private windows', 'A separate in-memory session that leaves nothing behind.', null],
-];
-
-// Highlights of the current release line (the full list is in the changelog).
-const WHATS_NEW = [
-  ['import', 'Move in from another browser', 'Bookmarks, history and search engines from Chrome, Edge, Brave, Vivaldi, Opera or Firefox.'],
-  ['folder', 'Tab groups', 'Named, coloured groups in both layouts; collapse them to a chip with a count.'],
-  ['sparkle', 'Quick actions', 'Type > in the address bar: clear a site\u2019s data, mute all tabs, unload the rest and more.'],
-  ['sliders', 'Units in the address bar', '10 km in mi, 70 f to c, 2 kg to lb: the answer appears as you type.'],
-  ['drop', 'Welcome to Mizu', 'A short tour on first start: your style, default browser and import.'],
-  ['music', 'Music and video hub', 'Every playing tab in one panel, with a volume per site and media keys.'],
+  ['sparkle', 'Quick commands', 'Type / in the address bar: dark theme, mute all tabs, hide an element and more.', null],
 ];
 
 function updateText(u, installed) {
@@ -71,7 +63,6 @@ function updateRow(a) {
   return h('div', { class: 'setting' }, h('div', { class: 'txt' }, h('div', { class: 't', text: 'Mizu' }), text), btn);
 }
 
-
 // Crash reports stay on this PC; the user decides whether to attach one to an issue.
 function crashRow() {
   const d = h('div', { class: 'd', text: 'Checking…' });
@@ -115,13 +106,16 @@ bootPage(() => {
         h('section', { class: 'about-hero currents-hero', title: 'Let it happen' },
           currentsCanvas(),
           h('div', { class: 'hero-text' },
-          h('div', { class: 'about-name' }, h('img', { src: '/_/logo.svg', alt: '' }), h('h1', { text: 'Mizu' }), h('span', { class: 'kanji', text: '水' })),
-          h('div', { class: 'tag', text: `${a.tagline}.` }),
-          h('div', { class: 'hero-motto', text: 'Go with the current.' }),
-          h('div', { class: 'about-chips' },
-            h('span', { class: 'pill accent', text: `Version ${a.version}` }),
-            h('span', { class: 'pill', translate: 'no', text: `Chromium ${a.engine_version || '?'}` }),
-            h('span', { class: 'pill', text: a.vendor })))),
+            h('div', { class: 'about-name' }, h('img', { src: '/_/logo.svg', alt: '' }), h('h1', { text: 'Mizu' }), h('span', { class: 'kanji', text: '水' })),
+            h('div', { class: 'tag', text: `${a.tagline}.` }),
+            h('div', { class: 'hero-motto', text: 'Go with the current.' }),
+            h('div', { class: 'about-chips' },
+              h('span', { class: 'pill accent', text: `Version ${a.version}` }),
+              h('span', { class: 'pill', translate: 'no', text: `Chromium ${a.engine_version || '?'}` }),
+              h('span', { class: 'pill', text: a.vendor })),
+            h('div', { class: 'hero-actions' },
+              h('button', { class: 'hero-btn', title: SITE, onclick: () => openUrl(SITE) }, icon('globe', { size: 16 }), h('span', { text: 'Website' })),
+              h('button', { class: 'hero-btn ghost', onclick: () => openUrl('mizu://whatsnew/') }, icon('sparkle', { size: 16 }), h('span', { text: "What's new" }))))),
 
         h('div', { class: 'about-grid' },
           ...FEATURES.map(([ic, title, text, url]) => {
@@ -129,12 +123,6 @@ bootPage(() => {
             if (url) tile.addEventListener('click', () => mizu.send('open_url', { url, disposition: 'current' }));
             return tile;
           }),
-        ),
-
-        h('section', { class: 'card whats-new', id: 'new' },
-          h('h2', { text: "What's new" }),
-          h('ul', { class: 'wn-list' },
-            ...WHATS_NEW.map(([ic, title, text]) => h('li', null, h('span', { class: 'wn-icon' }, icon(ic, { size: 16 })), h('div', null, h('div', { class: 'wn-title', text: title }), h('div', { class: 'wn-text', text }))))),
         ),
 
         h('section', { class: 'card' },
@@ -156,17 +144,17 @@ bootPage(() => {
           crashRow()),
 
         h('div', { class: 'about-links' },
+          link('globe', 'Website', SITE),
           link('code', 'Source code', REPO),
+          link('book', 'Guide', `${REPO}/blob/main/${i18n.lang === 'ru' ? 'docs/ru' : 'docs'}/GUIDE.md`),
           link('warning', 'Report a problem', `${REPO}/issues`),
-          link('sparkle', 'What’s new', 'mizu://whatsnew/'),
-          link('file', 'Changelog', `${REPO}/blob/main/CHANGELOG.md`),
-          link('sparkle', 'Roadmap', `${REPO}/blob/main/ROADMAP.md`),
+          link('file', 'Changelog', `${REPO}/blob/main/${i18n.lang === 'ru' ? 'docs/ru/' : ''}CHANGELOG.md`),
+          link('wave', 'Roadmap', `${REPO}/blob/main/${i18n.lang === 'ru' ? 'docs/ru/' : ''}ROADMAP.md`),
           link('download', 'All releases', `${REPO}/releases`)),
 
         h('p', { class: 'about-credits', text: 'Content blocking: adblock-rust and adblock-resources by Brave Software (MPL-2.0). Filter lists: uBlock Origin, EasyList, Peter Lowe and their contributors. Web engine: Microsoft Edge WebView2.' }),
         h('p', { class: 'about-legal', text: `© ${new Date().getFullYear()} Kagi Studio · Mozilla Public License 2.0` }),
       ),
     );
-    if (location.hash === '#new') requestAnimationFrame(() => document.getElementById('new')?.scrollIntoView({ block: 'start' }));
   });
 });

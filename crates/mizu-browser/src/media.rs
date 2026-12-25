@@ -107,13 +107,12 @@ fn clip(v: &Value, key: &str, max: usize) -> String {
 }
 
 /// `{"mizu_media": …}` from a page: verify the token, then update the hub.
-pub fn on_report(app: &mut App, key: ViewKey, value: &Value) {
+pub fn on_report(app: &mut App, key: ViewKey, source: &str, value: &Value) {
     let Some(raw) = value.get("mizu_media") else { return };
     let token = raw["token"].as_str().unwrap_or_default();
-    let (valid, top, private) = hot::with(|h| {
+    let (valid, private) = hot::with(|h| {
         (
             h.media_tokens.get(&key).is_some_and(|t| t == token),
-            h.top_urls.get(&key).cloned().unwrap_or_default(),
             h.private.contains(&key),
         )
     })
@@ -142,7 +141,7 @@ pub fn on_report(app: &mut App, key: ViewKey, value: &Value) {
         muted: raw["muted"].as_bool().unwrap_or(false),
         position: raw["position"].as_u64().unwrap_or(0),
         duration: raw["duration"].as_u64().unwrap_or(0),
-        site: mizu_core::omnibox::host_of(&top).unwrap_or_default().trim_start_matches("www.").to_owned(),
+        site: mizu_core::omnibox::host_of(source).unwrap_or_default().trim_start_matches("www.").to_owned(),
         page_title,
         private,
         stamp: app.media.next_stamp,

@@ -284,9 +284,13 @@ pub fn fetch_https_bytes(url: &str, limit: u64) -> Result<Vec<u8>, ListError> {
     response
         .body_mut()
         .as_reader()
-        .take(limit)
+        .take(limit + 1)
         .read_to_end(&mut bytes)
         .map_err(|e| ListError::Http(e.to_string()))?;
+    // Half a filter list or script is worse than none.
+    if bytes.len() as u64 > limit {
+        return Err(ListError::Http("the file is too large".into()));
+    }
     Ok(bytes)
 }
 

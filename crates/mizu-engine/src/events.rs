@@ -14,7 +14,7 @@ pub enum ViewEvent {
     /// A top-level navigation was allowed to start (also for redirects).
     NavigationStarting,
     ContentLoading,
-    NavigationCompleted { success: bool, http_status: i32, web_error: i32 },
+    NavigationCompleted { navigation_id: u64, success: bool, http_status: i32, web_error: i32 },
     DomContentLoaded,
     /// PNG bytes of the page icon (empty when the page has none).
     FaviconChanged { png: Vec<u8> },
@@ -36,6 +36,8 @@ pub struct NavigationRequest {
     pub redirect: bool,
     /// Back/forward or reload of an existing history entry (not a new document).
     pub history_navigation: bool,
+    /// A submitted form: opening the address again would lose what was sent.
+    pub has_body: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

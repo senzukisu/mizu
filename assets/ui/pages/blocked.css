@@ -1,0 +1,31 @@
+/* Only for mizu://blocked. What several pages share is in ../shared/pages.css. */
+
+.blocked-icon {
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+
+/* ── HTTPS-First fallback ─────────────────────────────────────── */
+.blocked-icon.warn {
+  color: #d9822b;
+  background: color-mix(in srgb, #d9822b 14%, transparent);
+}
+.blocked-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.blocked-host {
+  margin: 0 0 4px;
+  font-weight: 700;
+  font-size: 18px;
+}

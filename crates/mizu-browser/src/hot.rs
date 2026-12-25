@@ -52,13 +52,21 @@ pub struct Hot {
     /// Hosts the user chose to open despite a document-level block (this session only).
     pub document_exceptions: HashSet<String>,
     /// Requests blocked on the current page of each tab.
-    pub page_blocked: HashMap<ViewKey, u32>,
+    pub page_blocked: HashMap<ViewKey, PageBlocked>,
+    /// Remove tracking parameters from links; per tab, the address that was cleaned last (a
+    /// site that insists on its parameter gets it the second time, not an endless loop).
+    pub strip_tracking: bool,
+    pub stripped: HashMap<ViewKey, String>,
+    /// Per tab: token of the running element picker.
+    pub pick_tokens: HashMap<ViewKey, String>,
     pub stats: BlockStats,
     pub stats_dirty: bool,
 
     pub scripts: ScriptStore,
-    /// Per tab: the token and script ids of the current userscript injection.
-    pub gm_tokens: HashMap<ViewKey, (String, Vec<String>)>,
+    /// Per tab: tokens and script ids of the last two userscript injections, newest first.
+    pub gm_tokens: HashMap<ViewKey, Vec<(String, Vec<String>)>>,
+    /// Per tab: the id of the newest top-level navigation.
+    pub nav_ids: HashMap<ViewKey, u64>,
     /// When the current top-level navigation of each tab started (load-time logging).
     pub nav_started: HashMap<ViewKey, std::time::Instant>,
     /// Per tab: token of the login-capture script on the current page.
@@ -84,6 +92,8 @@ pub struct Hot {
     pub capturing_keys: std::collections::HashSet<ViewKey>,
     /// JSON configuration for the picture-in-picture script.
     pub pip_config: String,
+    /// Experimental changes to web pages.
+    pub page_tweaks: crate::scripts::PageTweaks,
 }
 
 thread_local! {
@@ -120,6 +130,34 @@ pub fn register(key: ViewKey, role: Role, private: bool) {
     });
 }
 
+/// What Shield stopped on one page.
+#[derive(Debug, Clone, Default)]
+pub struct PageBlocked {
+    pub total: u32,
+    pub hosts: HashMap<String, u32>,
+}
+
+impl PageBlocked {
+    pub fn add(&mut self, url: &str) {
+        self.total += 1;
+        let Some(host) = mizu_core::omnibox::host_of(url) else { return };
+        // A page can invent host names without end; the counter goes on, the list does not.
+        if self.hosts.len() < 200 || self.hosts.contains_key(&host) {
+            *self.hosts.entry(host).or_default() += 1;
+        }
+    }
+
+    /// The list for the Shield panel, most blocked first.
+    pub fn to_json(&self) -> serde_json::Value {
+        let mut v: Vec<(&String, &u32)> = self.hosts.iter().collect();
+        v.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
+        v.into_iter()
+            .take(60)
+            .map(|(h, n)| serde_json::json!({ "host": h, "count": n, "kind": mizu_privacy::category::category(h) }))
+            .collect()
+    }
+}
+
 pub fn attach_view(key: ViewKey, view: View) {
     with(|h| {
         h.views.insert(key, view);
@@ -136,6 +174,9 @@ pub fn forget(key: ViewKey) {
         h.page_blocked.remove(&key);
         h.fp_report.remove(&key);
         h.gm_tokens.remove(&key);
+        h.nav_ids.remove(&key);
+        h.stripped.remove(&key);
+        h.pick_tokens.remove(&key);
         h.pw_tokens.remove(&key);
         h.cosmetic_pages.remove(&key);
         h.https_pending.remove(&key);

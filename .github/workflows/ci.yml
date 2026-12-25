@@ -26,6 +26,20 @@ jobs:
       - name: Syntax of every interface script
         run: find assets/ui -name '*.js' -print0 | xargs -0 -n1 node --check
 
+  # Everything that is not Windows itself must keep building elsewhere: Android (0.4.5) and
+  # Linux (0.7) start from these crates.
+  portable:
+    name: Portable crates on Linux
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test -p mizu-core -p mizu-settings -p mizu-storage -p mizu-tabs -p mizu-privacy -p mizu-userscripts -p mizu-update -p mizu-ui -p mizu-media
+
   rust:
     name: Clippy and tests
     runs-on: windows-latest
